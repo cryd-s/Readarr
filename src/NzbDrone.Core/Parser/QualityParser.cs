@@ -125,6 +125,46 @@ namespace NzbDrone.Core.Parser
             return result;
         }
 
+        // Returns every ebook format named in a release title, e.g. "[azw3 epub mobi]" for multi-format packs
+        public static List<Quality> ParseEbookQualities(string name)
+        {
+            var result = new List<Quality>();
+
+            if (name.IsNullOrWhiteSpace())
+            {
+                return result;
+            }
+
+            foreach (Match match in CodecRegex.Matches(name.Replace('_', ' ')))
+            {
+                Quality quality = null;
+
+                if (match.Groups["PDF"].Success)
+                {
+                    quality = Quality.PDF;
+                }
+                else if (match.Groups["EPUB"].Success)
+                {
+                    quality = Quality.EPUB;
+                }
+                else if (match.Groups["MOBI"].Success)
+                {
+                    quality = Quality.MOBI;
+                }
+                else if (match.Groups["AZW3"].Success)
+                {
+                    quality = Quality.AZW3;
+                }
+
+                if (quality != null && !result.Contains(quality))
+                {
+                    result.Add(quality);
+                }
+            }
+
+            return result;
+        }
+
         public static Codec ParseCodec(string name, string origName)
         {
             if (name.IsNullOrWhiteSpace())
