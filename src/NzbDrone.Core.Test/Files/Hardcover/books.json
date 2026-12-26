@@ -1,0 +1,119 @@
+{
+  "data": {
+    "books": [
+      {
+        "id": 427578,
+        "title": "Project Hail Mary",
+        "slug": "project-hail-mary",
+        "description": "A lone astronaut must save the earth from disaster.",
+        "release_date": "2021-05-04",
+        "rating": 4.52,
+        "ratings_count": 18234,
+        "canonical_id": null,
+        "cached_tags": {
+          "Genre": [
+            { "tag": "Science fiction", "tagSlug": "science-fiction", "category": "Genre", "count": 1200 },
+            { "tag": "Fiction", "tagSlug": "fiction", "category": "Genre", "count": 800 }
+          ],
+          "Mood": [
+            { "tag": "adventurous", "tagSlug": "adventurous", "category": "Mood", "count": 900 }
+          ]
+        },
+        "image": { "url": "https://assets.hardcover.app/books/427578/cover.jpg" },
+        "contributions": [
+          {
+            "author": {
+              "id": 204214,
+              "name": "Andy Weir",
+              "slug": "andy-weir",
+              "bio": "Andy Weir built a career as a software engineer.",
+              "born_date": "1972-06-16",
+              "death_date": null,
+              "canonical_id": null,
+              "alternate_names": ["Andrew Taylor Weir"],
+              "image": { "url": "https://assets.hardcover.app/authors/204214/photo.jpg" }
+            }
+          }
+        ],
+        "book_series": [],
+        "editions": [
+          {
+            "id": 30405274,
+            "title": "Project Hail Mary",
+            "isbn_13": "9780593135204",
+            "isbn_10": "0593135202",
+            "asin": null,
+            "pages": 476,
+            "release_date": "2021-05-04",
+            "edition_format": "Hardcover",
+            "edition_information": null,
+            "physical_format": null,
+            "reading_format_id": 1,
+            "users_count": 9120,
+            "rating": "4.55",
+            "language": { "code2": "en", "code3": "eng", "language": "English" },
+            "publisher": { "name": "Ballantine Books" },
+            "image": { "url": "https://assets.hardcover.app/editions/30405274/cover.jpg" }
+          },
+          {
+            "id": 30405275,
+            "title": null,
+            "isbn_13": null,
+            "isbn_10": null,
+            "asin": "B08FHBV4ZX",
+            "pages": null,
+            "release_date": null,
+            "edition_format": "Kindle",
+            "edition_information": "Kindle Edition",
+            "physical_format": null,
+            "reading_format_id": 4,
+            "users_count": 15300,
+            "rating": null,
+            "language": null,
+            "publisher": null,
+            "image": null
+          }
+        ]
+      },
+      {
+        "id": 369893,
+        "title": "Guards! Guards!",
+        "slug": "guards-guards",
+        "description": null,
+        "release_date": null,
+        "rating": null,
+        "ratings_count": 0,
+        "canonical_id": null,
+        "cached_tags": [],
+        "image": null,
+        "contributions": [
+          { "author": { "id": 99, "name": "Terry Pratchett", "slug": "terry-pratchett", "bio": null, "born_date": "1948-04-28", "death_date": "2015-03-12", "canonical_id": null, "alternate_names": [], "image": null } }
+        ],
+        "book_series": [
+          { "position": 1, "details": "1", "featured": false, "series": { "id": 500, "name": "Discworld: City Watch", "description": null } },
+          { "position": 8.0, "details": "8", "featured": true, "series": { "id": 400, "name": "Discworld", "description": "The Discworld novels." } }
+        ],
+        "editions": [
+          {
+            "id": 111,
+            "title": "Guards! Guards!",
+            "isbn_13": null,
+            "isbn_10": "0061020648",
+            "asin": null,
+            "pages": 355,
+            "release_date": "1989-11-01",
+            "edition_format": null,
+            "edition_information": null,
+            "physical_format": "Mass Market Paperback",
+            "reading_format_id": 1,
+            "users_count": 40,
+            "rating": 4.3,
+            "language": { "code2": "en", "code3": null, "language": "English" },
+            "publisher": { "name": "HarperTorch" },
+            "image": null
+          }
+        ]
+      }
+    ]
+  }
+}

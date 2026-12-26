@@ -10,6 +10,12 @@ import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import { inputTypes, kinds } from 'Helpers/Props';
 import translate from 'Utilities/String/translate';
 
+const metadataProviderOptions = [
+  { key: 'openLibrary', value: 'Open Library' },
+  { key: 'hardcover', value: 'Hardcover' },
+  { key: 'goodreads', value: 'Goodreads' }
+];
+
 const writeAudioTagOptions = [
   {
     key: 'no',
@@ -85,6 +91,42 @@ function MetadataProvider(props) {
       {
         hasSettings && !isFetching && !error &&
           <Form>
+            <FieldSet legend={translate('MetadataSource')}>
+              <FormGroup>
+                <FormLabel>
+                  {translate('MetadataProviderSource')}
+                </FormLabel>
+
+                <FormInputGroup
+                  type={inputTypes.SELECT}
+                  name="metadataProvider"
+                  helpText={translate('MetadataProviderHelpText')}
+                  helpTextWarning={translate('MetadataProviderHelpTextWarning')}
+                  values={metadataProviderOptions}
+                  onChange={onInputChange}
+                  {...settings.metadataProvider}
+                />
+              </FormGroup>
+
+              {
+                settings.metadataProvider.value === 'hardcover' &&
+                  <FormGroup>
+                    <FormLabel>
+                      {translate('HardcoverApiToken')}
+                    </FormLabel>
+
+                    <FormInputGroup
+                      type={inputTypes.PASSWORD}
+                      name="hardcoverApiToken"
+                      helpText={translate('HardcoverApiTokenHelpText')}
+                      helpLink="https://hardcover.app/account/api"
+                      onChange={onInputChange}
+                      {...settings.hardcoverApiToken}
+                    />
+                  </FormGroup>
+              }
+            </FieldSet>
+
             <FieldSet legend={translate('CalibreMetadata')}>
               <FormGroup>
                 <FormLabel>

@@ -1,4 +1,5 @@
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.MetadataSource;
 using Readarr.Http.REST;
 
 namespace Readarr.Api.V1.Config
@@ -10,6 +11,8 @@ namespace Readarr.Api.V1.Config
         public WriteBookTagsType WriteBookTags { get; set; }
         public bool UpdateCovers { get; set; }
         public bool EmbedMetadata { get; set; }
+        public MetadataProviderType MetadataProvider { get; set; }
+        public string HardcoverApiToken { get; set; }
     }
 
     public static class MetadataProviderConfigResourceMapper
@@ -22,7 +25,9 @@ namespace Readarr.Api.V1.Config
                 ScrubAudioTags = model.ScrubAudioTags,
                 WriteBookTags = model.WriteBookTags,
                 UpdateCovers = model.UpdateCovers,
-                EmbedMetadata = model.EmbedMetadata
+                EmbedMetadata = model.EmbedMetadata,
+                MetadataProvider = model.MetadataProvider,
+                HardcoverApiToken = model.HardcoverApiToken
             };
         }
     }

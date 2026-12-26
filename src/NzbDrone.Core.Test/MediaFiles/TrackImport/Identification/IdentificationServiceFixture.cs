@@ -57,8 +57,10 @@ namespace NzbDrone.Core.Test.MediaFiles.BookImport.Identification
             Mocker.SetConstant<IMediaFileService>(Mocker.Resolve<MediaFileService>());
 
             Mocker.SetConstant<IConfigService>(Mocker.Resolve<IConfigService>());
-            Mocker.SetConstant<IProvideAuthorInfo>(Mocker.Resolve<BookInfoProxy>());
-            Mocker.SetConstant<IProvideBookInfo>(Mocker.Resolve<BookInfoProxy>());
+            Mocker.SetConstant<IEnumerable<IMetadataProvider>>(new IMetadataProvider[] { Mocker.Resolve<BookInfoProxy>() });
+            var metadataRouter = Mocker.Resolve<MetadataProviderRouter>();
+            Mocker.SetConstant<IProvideAuthorInfo>(metadataRouter);
+            Mocker.SetConstant<IProvideBookInfo>(metadataRouter);
 
             _addAuthorService = Mocker.Resolve<AddAuthorService>();
 

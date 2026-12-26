@@ -10,6 +10,7 @@ import Link from 'Components/Link/Link';
 import { icons, sizes } from 'Helpers/Props';
 import dimensions from 'Styles/Variables/dimensions';
 import fonts from 'Styles/Variables/fonts';
+import getMetadataUrl from 'Utilities/getMetadataUrl';
 import stripHtml from 'Utilities/String/stripHtml';
 import translate from 'Utilities/String/translate';
 import AddNewBookModal from './AddNewBookModal';
@@ -139,10 +140,10 @@ class AddNewBookSearchResult extends Component {
                 }
 
                 {
-                  editions && editions.length > 1 ?
+                  editions && editions.length > 1 && getMetadataUrl('edition', editions[0].foreignEditionId) ?
                     <Link
                       className={styles.mbLink}
-                      to={`https://goodreads.com/book/show/${editions[0].foreignEditionId}`}
+                      to={getMetadataUrl('edition', editions[0].foreignEditionId)}
                       onPress={this.onTVDBLinkPress}
                     >
                       <Icon

@@ -1,0 +1,162 @@
+{
+  "size": 5,
+  "entries": [
+    {
+      "key": "/books/OL63915491M",
+      "title": "¡Guardias! ¡Guardias!",
+      "description": {
+        "type": "/type/text",
+        "value": "La Guardia Nocturna de la ciudad de Ank-Morkpok no tiene mucho trabajo. De los crímenes se ocupan los Gremios de Ladrones y de Asesinos, sin pasarse de una cuota fija al mes, por supuesto. Así, esta guardia destartalada y sin sentido de existencia consta de tan solo tres hombres: el capitán Vimes, el sargento Colon y el cabo Nobbs. Cuando un nuevo recluta, el idealista enano de casi dos metros llamado Zanahoria Fundidordehierroson, se integra en su equipo y no tiene mejor idea que arrestar a ladrones y asesinos haciendo cumplir la Ley, los tres veteranos guardias verán cómo su rutina se rompe. Y por si fuera poco, un dragón, criatura que se creía que ya no existía, ha aparecido en la ciudad, aunque a nadie parece interesarle mucho."
+      },
+      "isbn_13": [
+        "9788497931861"
+      ],
+      "languages": [
+        {
+          "key": "/languages/spa"
+        }
+      ],
+      "publishers": [
+        "Debolsillo"
+      ],
+      "publish_date": "2016",
+      "number_of_pages": 400,
+      "physical_format": "Paperback",
+      "covers": [
+        15768864
+      ],
+      "works": [
+        {
+          "key": "/works/OL453735W"
+        }
+      ]
+    },
+    {
+      "key": "/books/OL52819806M",
+      "title": "Guards! Guards!",
+      "identifiers": {},
+      "languages": [
+        {
+          "key": "/languages/eng"
+        }
+      ],
+      "publishers": [
+        "Victor Gollancz Ltd"
+      ],
+      "publish_date": "1989",
+      "number_of_pages": 294,
+      "covers": [
+        14648621
+      ],
+      "works": [
+        {
+          "key": "/works/OL453735W"
+        }
+      ]
+    },
+    {
+      "key": "/books/OL28477026M",
+      "title": "Guards! Guards!",
+      "isbn_13": [
+        "9780552166669"
+      ],
+      "languages": [
+        {
+          "key": "/languages/eng"
+        }
+      ],
+      "publishers": [
+        "Penguin Random House"
+      ],
+      "publish_date": "2012",
+      "number_of_pages": 432,
+      "works": [
+        {
+          "key": "/works/OL453735W"
+        }
+      ]
+    },
+    {
+      "key": "/books/OL23037704M",
+      "title": "Guards! guards!",
+      "description": {
+        "type": "/type/text",
+        "value": "Here there be dragons ... and the denizens of Ankh-Morpork wish one huge firebreather would return from whence it came. Long believed extinct, a superb specimen of draco nobilis (\"noble dragon\" for those who don't understand italics) has appeared in Discworld's greatest city. Not only does this unwelcome visitor have a nasty habit of charbroiling everything in its path, in rather short order it is crowned King (it is a noble dragon, after all . . .). Meanwhile, back at Unseen University, an ancient and long-forgotten volume -- The Summoning of Dragons -- is missing from the Library's shelves. To the rescue come Captain Vimes, Constable Carrot, and the rest of the Night Watch who, along with other brave citizens, risk everything, including a good roasting, to dethrone the flying monarch and restore order to Ankh-Morpork (before it's burned to a crisp). A rare tale, well done as only Terry Pratchett can."
+      },
+      "isbn_10": [
+        "0061020648"
+      ],
+      "identifiers": {
+        "goodreads": [
+          "64216"
+        ],
+        "librarything": [
+          "1044159"
+        ]
+      },
+      "languages": [
+        {
+          "key": "/languages/eng"
+        }
+      ],
+      "publishers": [
+        "HarperTorch"
+      ],
+      "publish_date": "2001",
+      "number_of_pages": 355,
+      "covers": [
+        15486974
+      ],
+      "works": [
+        {
+          "key": "/works/OL453735W"
+        }
+      ]
+    },
+    {
+      "key": "/books/OL62205476M",
+      "title": "Guards! Guards!",
+      "description": "**Over 1 million Discworld audiobooks sold – discover the extraordinary universe of Terry Pratchett’s Discworld like never before**\r\n\r\n*'It was the usual Ankh-Morpork mob in times of crisis; half of them were here to complain, a quarter of them were here to watch the other half, and the remainder were here to rob, importune or sell hotdogs to the rest.'*\r\n\r\nInsurrection is in the air in the city of **Ankh-Morpork**. The Haves and Have-Nots are about to fall out all over again.\r\n\r\n**Captain Sam Vimes** of the city's ramshackle **Night Watch** is used to this. It's enough to drive a man to drink. Well, to drink *more*. But this time, something is different - the Have-Nots have found the key to a dormant, lethal weapon that even they don't fully understand, and they're about to unleash a campaign of terror on the city.\r\n\r\nTime for Captain Vimes to sober up.\r\n\r\n*The Discworld novels can be read in any order but **Guards! Guards!** is the first book in the City Watch series.*\r\n\r\n**'This is one of Pratchett's best books. Hilarious and highly recommended'** *The Times*",
+      "isbn_13": [
+        "9781473588165"
+      ],
+      "isbn_10": [
+        "1473588162"
+      ],
+      "identifiers": {
+        "goodreads": [
+          "222007065"
+        ],
+        "storygraph": [
+          "488bc617-8afb-435b-b082-09cf2e38b270"
+        ],
+        "musicbrainz": [
+          "52bf92b9-7aa1-4d33-90fe-d9dd4a48a684",
+          "4ee8e4c5-bfd6-4e49-a2a0-a454699f2e1e"
+        ],
+        "overdrive": [
+          "83AA7A7A-66F6-440B-B939-B127E46C9CA7"
+        ]
+      },
+      "languages": [
+        {
+          "key": "/languages/eng"
+        }
+      ],
+      "publishers": [
+        "Penguin Audio"
+      ],
+      "publish_date": "2023-05-25",
+      "physical_format": "eAudiobook",
+      "edition_name": "Unabridged",
+      "covers": [
+        15233389
+      ],
+      "works": [
+        {
+          "key": "/works/OL453735W"
+        }
+      ]
+    }
+  ]
+}

@@ -23,7 +23,7 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace NzbDrone.Core.MetadataSource.BookInfo
 {
-    public class BookInfoProxy : IProvideAuthorInfo, IProvideBookInfo, ISearchForNewBook, ISearchForNewAuthor, ISearchForNewEntity
+    public class BookInfoProxy : IMetadataProvider
     {
         private static readonly JsonSerializerOptions SerializerSettings = new JsonSerializerOptions
         {
@@ -67,6 +67,13 @@ namespace NzbDrone.Core.MetadataSource.BookInfo
             {
                 DefaultCacheDurationSeconds = 60
             };
+        }
+
+        public MetadataProviderType Type => MetadataProviderType.Goodreads;
+
+        public Author GetAuthorSummary(string foreignAuthorId)
+        {
+            return GetAuthorInfo(foreignAuthorId, false);
         }
 
         public HashSet<string> GetChangedAuthors(DateTime startTime)

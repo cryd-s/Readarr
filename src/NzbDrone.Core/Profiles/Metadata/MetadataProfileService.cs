@@ -10,6 +10,7 @@ using NzbDrone.Core.ImportLists;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Profiles.Releases;
 using NzbDrone.Core.RootFolders;
 
@@ -30,6 +31,7 @@ namespace NzbDrone.Core.Profiles.Metadata
     {
         public const string NONE_PROFILE_NAME = "None";
         public const double NONE_PROFILE_MIN_POPULARITY = 1e10;
+        public const double NON_GOODREADS_POPULARITY_DIVISOR = 100;
 
         private static readonly Regex PartOrSetRegex = new Regex(@"(?<from>\d+) of (?<to>\d+)|(?<from>\d+)\s?/\s?(?<to>\d+)|(?<from>\d+)\s?-\s?(?<to>\d+)",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -207,7 +209,13 @@ namespace NzbDrone.Core.Profiles.Metadata
                 return false;
             }
 
-            return (b.Ratings.Popularity >= p.MinPopularity) || b.ReleaseDate > DateTime.UtcNow;
+            // The threshold is on the Goodreads scale. Other sources have far fewer ratings per book,
+            // so the same threshold would hide nearly everything they list.
+            var minPopularity = ForeignIds.GetProvider(b.ForeignBookId) == MetadataProviderType.Goodreads
+                ? p.MinPopularity
+                : p.MinPopularity / NON_GOODREADS_POPULARITY_DIVISOR;
+
+            return (b.Ratings.Popularity >= minPopularity) || b.ReleaseDate > DateTime.UtcNow;
         }
 
         private bool IsPartOrSet(Book book, List<SeriesBookLink> seriesLinks, HashSet<string> titles)

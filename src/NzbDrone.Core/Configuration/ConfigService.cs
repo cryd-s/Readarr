@@ -9,6 +9,7 @@ using NzbDrone.Core.Configuration.Events;
 using NzbDrone.Core.Languages;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Qualities;
 using NzbDrone.Core.Security;
 
@@ -260,6 +261,20 @@ namespace NzbDrone.Core.Configuration
             get { return GetValue("ChownGroup", ""); }
 
             set { SetValue("ChownGroup", value); }
+        }
+
+        public MetadataProviderType MetadataProvider
+        {
+            get { return GetValueEnum("MetadataProvider", MetadataProviderType.OpenLibrary); }
+
+            set { SetValue("MetadataProvider", value); }
+        }
+
+        public string HardcoverApiToken
+        {
+            get { return GetValue("HardcoverApiToken", ""); }
+
+            set { SetValue("HardcoverApiToken", value); }
         }
 
         public string MetadataSource

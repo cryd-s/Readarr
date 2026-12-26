@@ -95,7 +95,7 @@ namespace NzbDrone.Core.Books
 
             try
             {
-                author = _authorInfo.GetAuthorInfo(newAuthor.Metadata.Value.ForeignAuthorId, false);
+                author = _authorInfo.GetAuthorSummary(newAuthor.Metadata.Value.ForeignAuthorId);
             }
             catch (AuthorNotFoundException)
             {
