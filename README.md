@@ -1,3 +1,33 @@
+# Readarr (cryd-s fork)
+
+This is a community fork of [Readarr](https://github.com/Readarr/Readarr), the ebook and audiobook collection manager. The original project was retired in June 2025 (see the announcement below) because its metadata server stopped working. This fork is not affiliated with or supported by the Readarr or Servarr team.
+
+What this fork changes:
+
+- **Metadata works again.** Books and authors come directly from [Open Library](https://openlibrary.org) (the default, no account needed) or from [Hardcover](https://hardcover.app) (needs your own free API token, entered under Settings > Metadata). The old Goodreads based server can still be selected.
+- **A handful of fixes** that were waiting upstream: multi-format releases, `{{` and `}}` in naming formats, `.opus` audio files, large author images in the add dialog.
+- **No error reports are sent** to the Servarr team's servers.
+
+Known limits:
+
+- Items already in a library keep their Goodreads IDs and keep using the old server, which only answers for what it has cached. Authors and books added with this fork use the new sources.
+- The Hardcover source is new and has seen little real-world use. Please report problems.
+
+## Docker
+
+```
+docker run -d --name readarr \
+  -p 8787:8787 \
+  -e PUID=99 -e PGID=100 -e UMASK=022 -e TZ=Europe/Berlin \
+  -v /path/to/appdata:/config \
+  -v /path/to/data:/data \
+  ghcr.io/cryd-s/readarr:latest
+```
+
+On Unraid, install it from the Apps tab. Problems and wishes go to the [issues](https://github.com/cryd-s/Readarr/issues) of this repository, not to the original project.
+
+---
+
 # Announcement: Retirement of Readarr
 
 We would like to announce that the [Readarr project](<https://github.com/Readarr/Readarr>) has been retired. This difficult decision was made due to a combination of factors: the project's metadata has become unusable, we no longer have the time to remake or repair it, and the community effort to transition to using Open Library as the source has stalled without much progress.

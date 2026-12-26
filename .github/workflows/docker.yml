@@ -1,0 +1,98 @@
+name: Docker image
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-22.04
+    env:
+      READARRVERSION: 0.4.20.${{ github.run_number }}
+      BUILD_SOURCEBRANCHNAME: develop
+      IMAGE: ghcr.io/cryd-s/readarr
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.11.1
+
+      - name: Build application
+        run: ./build.sh --backend --frontend --packages -r linux-x64 -f net6.0
+
+      - name: Build image
+        run: |
+          docker build -f docker/Dockerfile \
+            --build-arg VERSION="$READARRVERSION" \
+            --build-arg BRANCH="$BUILD_SOURCEBRANCHNAME" \
+            --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" \
+            --label org.opencontainers.image.revision="${{ github.sha }}" \
+            --label org.opencontainers.image.version="$READARRVERSION" \
+            --label org.opencontainers.image.licenses="GPL-3.0-only" \
+            --label org.opencontainers.image.description="Readarr fork with Open Library and Hardcover metadata" \
+            -t "$IMAGE:test" .
+
+      - name: Start the image and check that it works
+        run: |
+          mkdir smoke
+          docker run -d --name smoke -p 8787:8787 -v "$PWD/smoke:/config" "$IMAGE:test"
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://localhost:8787/ping; then ok=1; break; fi
+            sleep 2
+          done
+          docker logs smoke 2>&1 | tail -n 40
+          test "$ok" = 1
+
+          echo "Owner of config.xml: $(sudo stat -c '%u:%g' smoke/config.xml)"
+          test "$(sudo stat -c '%u:%g' smoke/config.xml)" = "99:100"
+
+          docker exec smoke healthcheck.sh
+
+          key=$(sudo sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' smoke/config.xml)
+          status=$(curl -fsS -H "X-Api-Key: $key" http://localhost:8787/api/v1/system/status)
+          echo "$status"
+          echo "$status" | grep -q "\"version\": *\"$READARRVERSION\""
+          echo "$status" | grep -qi '"packageUpdateMechanism": *"docker"'
+
+          curl -fsS -o /dev/null http://localhost:8787/
+
+          # Open Library is outside our control, so a failed search only warns.
+          if curl -fsS -m 90 -H "X-Api-Key: $key" "http://localhost:8787/api/v1/search?term=dune" | grep -q '"foreignBookId"'; then
+            echo "Search through Open Library returned books"
+          else
+            echo "::warning::Search through Open Library returned nothing"
+          fi
+
+          docker rm -f smoke
+
+      - name: Log in to the registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        run: |
+          for tag in latest develop "$READARRVERSION"; do
+            docker tag "$IMAGE:test" "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
