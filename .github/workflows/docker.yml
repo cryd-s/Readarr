@@ -96,3 +96,23 @@ jobs:
             docker tag "$IMAGE:test" "$IMAGE:$tag"
             docker push "$IMAGE:$tag"
           done
+
+      # The same image also goes to Docker Hub, as <Docker Hub name>/readarr: the Unraid app store reads the
+      # "Last Update" date only there. Without the two secrets this step does nothing. The token reaches docker
+      # on standard input, never as an argument.
+      - name: Push image to Docker Hub as well (only with stored credentials)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::warning::Docker Hub: no credentials stored, skipped"
+            exit 0
+          fi
+          hub="docker.io/$DOCKERHUB_USERNAME/readarr"
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+          for tag in latest develop "$READARRVERSION"; do
+            docker tag "$IMAGE:test" "$hub:$tag"
+            docker push "$hub:$tag"
+          done
+          docker logout
