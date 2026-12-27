@@ -64,9 +64,11 @@ class AddNewItemConnector extends Component {
     if (term.trim() === '') {
       this.props.clearSearchResults();
     } else {
+      // Every search is a round trip to the metadata source, so wait until
+      // the typing pauses instead of searching for every letter.
       this._searchTimeout = setTimeout(() => {
         this.props.getSearchResults({ term });
-      }, 300);
+      }, 700);
     }
   };
 

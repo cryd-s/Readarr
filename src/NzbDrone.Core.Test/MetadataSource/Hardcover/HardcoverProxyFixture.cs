@@ -155,5 +155,23 @@ namespace NzbDrone.Core.Test.MetadataSource.Hardcover
             Assert.Throws<HardcoverException>(() => Subject.GetBookInfo("hc-1"))
                 .Message.Should().Contain("field 'nope' not found");
         }
+
+        [Test]
+        public void should_use_own_rate_limit_lane_for_interactive_searches()
+        {
+            GivenResponse("{\"data\":{\"search\":{\"ids\":[]}}}");
+            GivenResponse("{\"data\":{\"search\":{\"ids\":[]}}}");
+
+            Subject.SearchForNewBook("project hail mary", null);
+
+            using (MetadataRequestContext.Interactive())
+            {
+                Subject.SearchForNewBook("project hail mary", null);
+            }
+
+            _requests.Select(x => x.RateLimitKey).Should().Equal("hardcover", "hardcover-interactive");
+            _requests[1].RateLimit.Should().BeLessThan(_requests[0].RateLimit);
+            MetadataRequestContext.IsInteractive.Should().BeFalse();
+        }
     }
 }

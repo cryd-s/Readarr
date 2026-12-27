@@ -22,8 +22,11 @@ namespace Readarr.Api.V1.Books
         [HttpGet]
         public object Search(string term)
         {
-            var searchResults = _searchProxy.SearchForNewBook(term, null);
-            return MapToResource(searchResults).ToList();
+            using (MetadataRequestContext.Interactive())
+            {
+                var searchResults = _searchProxy.SearchForNewBook(term, null);
+                return MapToResource(searchResults).ToList();
+            }
         }
 
         private IEnumerable<BookResource> MapToResource(IEnumerable<NzbDrone.Core.Books.Book> books)

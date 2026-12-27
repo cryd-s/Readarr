@@ -145,7 +145,10 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
 
             var books = new List<Book>();
 
-            foreach (var doc in Search(q, SearchFields, 1, 20, false).Docs)
+            // A search someone is waiting for is kept for a while, because the search box asks again
+            // for the same words. A library scan asks for thousands of different titles once, and
+            // keeping those would only fill the cache.
+            foreach (var doc in Search(q, SearchFields, 1, 20, MetadataRequestContext.IsInteractive).Docs)
             {
                 var book = OpenLibraryMapper.MapSearchDoc(doc);
 
@@ -462,7 +465,7 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
             request.AllowAutoRedirect = true;
             request.SuppressHttpError = true;
             request.RateLimit = RateLimit;
-            request.RateLimitKey = "openlibrary";
+            request.RateLimitKey = MetadataRequestContext.IsInteractive ? "openlibrary-interactive" : "openlibrary";
 
             return request;
         }
@@ -477,7 +480,8 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                     ? _cachedHttpClient.Get(request, useCache, cacheFor.Value)
                     : _httpClient.Get(request);
 
-                if (response.StatusCode == HttpStatusCode.NotFound)
+                // 422 is Open Library's answer to a search it cannot parse, such as a title of "-"
+                if (response.StatusCode == HttpStatusCode.NotFound || response.StatusCode == HttpStatusCode.UnprocessableEntity)
                 {
                     return null;
                 }

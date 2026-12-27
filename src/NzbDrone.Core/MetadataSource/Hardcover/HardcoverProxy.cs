@@ -63,7 +63,10 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             "query Edition($id: Int!) { editions(where: {id: {_eq: $id}}) { id book_id } }";
 
         // The free plan refills one request a second
-        private static readonly TimeSpan RateLimit = TimeSpan.FromSeconds(1);
+        // Hardcover allows 60 requests a minute. Background work stays at 50, which leaves room
+        // for searches someone is waiting for; those get a lane of their own.
+        private static readonly TimeSpan RateLimit = TimeSpan.FromMilliseconds(1200);
+        private static readonly TimeSpan InteractiveRateLimit = TimeSpan.FromMilliseconds(500);
 
         private readonly IHttpClient _httpClient;
         private readonly IConfigService _configService;
@@ -370,8 +373,8 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 request.SetContent(body);
                 request.ContentSummary = query.Substring(0, query.IndexOf('{')).Trim();
                 request.SuppressHttpError = true;
-                request.RateLimit = RateLimit;
-                request.RateLimitKey = "hardcover";
+                request.RateLimit = MetadataRequestContext.IsInteractive ? InteractiveRateLimit : RateLimit;
+                request.RateLimitKey = MetadataRequestContext.IsInteractive ? "hardcover-interactive" : "hardcover";
 
                 var response = _httpClient.Execute(request);
 

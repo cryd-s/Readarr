@@ -25,8 +25,11 @@ namespace Readarr.Api.V1.Author
         [HttpGet]
         public object Search([FromQuery] string term)
         {
-            var searchResults = _searchProxy.SearchForNewAuthor(term);
-            return MapToResource(searchResults).ToList();
+            using (MetadataRequestContext.Interactive())
+            {
+                var searchResults = _searchProxy.SearchForNewAuthor(term);
+                return MapToResource(searchResults).ToList();
+            }
         }
 
         private IEnumerable<AuthorResource> MapToResource(IEnumerable<NzbDrone.Core.Books.Author> author)

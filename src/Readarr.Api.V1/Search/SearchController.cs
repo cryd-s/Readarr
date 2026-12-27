@@ -28,8 +28,11 @@ namespace Readarr.Api.V1.Search
         [HttpGet]
         public object Search([FromQuery] string term)
         {
-            var searchResults = _searchProxy.SearchForNewEntity(term);
-            return MapToResource(searchResults).ToList();
+            using (MetadataRequestContext.Interactive())
+            {
+                var searchResults = _searchProxy.SearchForNewEntity(term);
+                return MapToResource(searchResults).ToList();
+            }
         }
 
         private IEnumerable<SearchResource> MapToResource(IEnumerable<object> results)

@@ -109,11 +109,17 @@ export const actionHandlers = handleThunks({
     });
 
     request.fail((xhr) => {
+      // An aborted search was replaced by a newer one that is still running.
+      // Ending the loading state here would show "no results" until it answers.
+      if (xhr.aborted) {
+        return;
+      }
+
       dispatch(set({
         section,
         isFetching: false,
         isPopulated: false,
-        error: xhr.aborted ? null : xhr
+        error: xhr
       }));
     });
   },
