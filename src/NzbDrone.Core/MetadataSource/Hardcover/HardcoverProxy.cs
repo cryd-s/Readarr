@@ -62,11 +62,22 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
         private static readonly string EditionQuery =
             "query Edition($id: Int!) { editions(where: {id: {_eq: $id}}) { id book_id } }";
 
-        // The free plan refills one request a second
         // Hardcover allows 60 requests a minute. Background work stays at 50, which leaves room
         // for searches someone is waiting for; those get a lane of their own.
         private static readonly TimeSpan RateLimit = TimeSpan.FromMilliseconds(1200);
         private static readonly TimeSpan InteractiveRateLimit = TimeSpan.FromMilliseconds(500);
+
+        // The free plan allows 5,000 requests a day. A library scan alone can use all of them, after
+        // which nothing works until the next day. Background work therefore stops early and leaves
+        // the rest for searches someone is waiting for. The count is kept in memory: it starts again
+        // when the app restarts, so it can undercount on such a day.
+        public const int DailyLimit = 5000;
+        public const int ReservedForInteractive = 500;
+
+        private static readonly object QuotaLock = new object();
+        private static DateTime _quotaDay = DateTime.MinValue;
+        private static int _usedToday;
+        private static bool _quotaWarned;
 
         private readonly IHttpClient _httpClient;
         private readonly IConfigService _configService;
@@ -79,6 +90,53 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             _configService = configService;
             _dbLinker = dbLinker;
             _logger = logger;
+        }
+
+        public static int UsedToday
+        {
+            get
+            {
+                lock (QuotaLock)
+                {
+                    return _quotaDay == DateTime.UtcNow.Date ? _usedToday : 0;
+                }
+            }
+        }
+
+        public static void ResetDailyCount(int used = 0)
+        {
+            lock (QuotaLock)
+            {
+                _quotaDay = DateTime.UtcNow.Date;
+                _usedToday = used;
+                _quotaWarned = false;
+            }
+        }
+
+        private void CountRequest()
+        {
+            lock (QuotaLock)
+            {
+                if (_quotaDay != DateTime.UtcNow.Date)
+                {
+                    _quotaDay = DateTime.UtcNow.Date;
+                    _usedToday = 0;
+                    _quotaWarned = false;
+                }
+
+                if (!MetadataRequestContext.IsInteractive && _usedToday >= DailyLimit - ReservedForInteractive)
+                {
+                    if (!_quotaWarned)
+                    {
+                        _quotaWarned = true;
+                        _logger.Warn("{0} of Hardcover's {1} daily requests are used. Background lookups pause until tomorrow (UTC); searches keep working.", _usedToday, DailyLimit);
+                    }
+
+                    throw new HardcoverException("Hardcover's daily request allowance is nearly used up; background lookups pause until tomorrow.");
+                }
+
+                _usedToday++;
+            }
         }
 
         public MetadataProviderType Type => MetadataProviderType.Hardcover;
@@ -358,6 +416,8 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             {
                 token = "Bearer " + token;
             }
+
+            CountRequest();
 
             var body = JsonSerializer.Serialize(new { query, variables });
 

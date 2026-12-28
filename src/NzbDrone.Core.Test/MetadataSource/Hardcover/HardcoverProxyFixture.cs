@@ -12,6 +12,7 @@ using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.MetadataSource.Hardcover;
 using NzbDrone.Core.Test.Framework;
+using NzbDrone.Test.Common;
 
 namespace NzbDrone.Core.Test.MetadataSource.Hardcover
 {
@@ -26,6 +27,8 @@ namespace NzbDrone.Core.Test.MetadataSource.Hardcover
         {
             _requests = new List<HttpRequest>();
             _responses = new Queue<HttpResponse>();
+
+            HardcoverProxy.ResetDailyCount();
 
             Mocker.GetMock<IConfigService>().SetupGet(x => x.HardcoverApiToken).Returns("secret");
 
@@ -172,6 +175,25 @@ namespace NzbDrone.Core.Test.MetadataSource.Hardcover
             _requests.Select(x => x.RateLimitKey).Should().Equal("hardcover", "hardcover-interactive");
             _requests[1].RateLimit.Should().BeLessThan(_requests[0].RateLimit);
             MetadataRequestContext.IsInteractive.Should().BeFalse();
+        }
+
+        [Test]
+        public void should_keep_the_last_daily_requests_for_interactive_searches()
+        {
+            HardcoverProxy.ResetDailyCount(HardcoverProxy.DailyLimit - HardcoverProxy.ReservedForInteractive);
+
+            Assert.Throws<HardcoverException>(() => Subject.SearchForNewBook("project hail mary", null));
+            _requests.Should().BeEmpty();
+
+            GivenResponse("{\"data\":{\"search\":{\"ids\":[]}}}");
+
+            using (MetadataRequestContext.Interactive())
+            {
+                Subject.SearchForNewBook("project hail mary", null).Should().BeEmpty();
+            }
+
+            _requests.Should().HaveCount(1);
+            ExceptionVerification.ExpectedWarns(1);
         }
     }
 }
