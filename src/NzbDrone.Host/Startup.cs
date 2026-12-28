@@ -59,7 +59,7 @@ namespace NzbDrone.Host
             services.Configure<ForwardedHeadersOptions>(options =>
             {
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-                options.KnownNetworks.Clear();
+                options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
             });
 
@@ -89,6 +89,12 @@ namespace NzbDrone.Host
             })
             .AddApplicationPart(typeof(SystemController).Assembly)
             .AddApplicationPart(typeof(StaticResourceController).Assembly)
+            .ConfigureApiBehaviorOptions(options =>
+            {
+                // Since .NET 7 an action parameter is taken from the container when the container says it can provide that type.
+                // DryIoc says so for every class, so request bodies would no longer be read. Keep the .NET 6 behaviour.
+                options.DisableImplicitFromServicesParameters = true;
+            })
             .AddJsonOptions(options =>
             {
                 STJson.ApplySerializerSettings(options.JsonSerializerOptions);

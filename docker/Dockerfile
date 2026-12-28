@@ -1,13 +1,13 @@
 # Runtime image. The application itself is built beforehand with
-#   ./build.sh --backend --frontend --packages -r linux-x64 -f net6.0
-# which leaves it in _artifacts/linux-x64/net6.0/Readarr.
-FROM mcr.microsoft.com/dotnet/runtime-deps:6.0-bookworm-slim
+#   ./build.sh --backend --frontend --packages -r linux-x64 -f net10.0
+# which leaves it in _artifacts/linux-x64/net10.0/Readarr.
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl gosu libsqlite3-0 tzdata \
  && rm -rf /var/lib/apt/lists/*
 
-COPY _artifacts/linux-x64/net6.0/Readarr /app/bin
+COPY _artifacts/linux-x64/net10.0/Readarr /app/bin
 COPY docker/entrypoint.sh docker/healthcheck.sh /usr/local/bin/
 
 ARG VERSION=0.0.0.0
