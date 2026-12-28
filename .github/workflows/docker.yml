@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p ~/.config/Readarr
           for name in Api Common Core Host Libraries Mono Update; do
-            dotnet test "_tests/net6.0/linux-x64/publish/Readarr.$name.Test.dll" \
+            dotnet test "_tests/net10.0/linux-x64/publish/Readarr.$name.Test.dll" \
               --filter "Category!=ManualTest&Category!=WINDOWS&Category!=IntegrationTest&Category!=AutomationTest"
           done
 
