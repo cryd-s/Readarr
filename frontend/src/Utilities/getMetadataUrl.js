@@ -2,8 +2,13 @@ const openLibraryId = /^OL\d+[AWML]$/i;
 const hardcoverId = /^hc-\d+$/i;
 
 // Link to an author or an edition on the site its id comes from.
-// Hardcover addresses pages by slug, which we do not have here, so there is no link for its ids.
-function getMetadataUrl(type, foreignId) {
+// The metadata source sends its own link along with most items; that one is used when it is there.
+// Hardcover addresses pages by slug, so without such a link there is none for its ids.
+function getMetadataUrl(type, foreignId, links) {
+  if (links && links.length && links[0].url) {
+    return links[0].url;
+  }
+
   if (!foreignId || hardcoverId.test(foreignId)) {
     return null;
   }

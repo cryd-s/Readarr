@@ -146,7 +146,11 @@ namespace NzbDrone.Core.Localization
                 await CopyInto(dictionary, languageBaseFilenamePath).ConfigureAwait(false);
             }
 
-            await CopyInto(dictionary, alternativeFilenamePath).ConfigureAwait(false);
+            // A regional variant such as de_DE is optional; the language file above already covers it
+            if (!culture.Contains("_") || File.Exists(alternativeFilenamePath))
+            {
+                await CopyInto(dictionary, alternativeFilenamePath).ConfigureAwait(false);
+            }
 
             return dictionary;
         }

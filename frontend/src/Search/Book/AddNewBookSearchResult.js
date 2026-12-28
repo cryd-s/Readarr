@@ -140,10 +140,10 @@ class AddNewBookSearchResult extends Component {
                 }
 
                 {
-                  editions && editions.length > 1 && getMetadataUrl('edition', editions[0].foreignEditionId) ?
+                  editions && editions.length > 0 && getMetadataUrl('edition', editions[0].foreignEditionId, editions[0].links) ?
                     <Link
                       className={styles.mbLink}
-                      to={getMetadataUrl('edition', editions[0].foreignEditionId)}
+                      to={getMetadataUrl('edition', editions[0].foreignEditionId, editions[0].links)}
                       onPress={this.onTVDBLinkPress}
                     >
                       <Icon

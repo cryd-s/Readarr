@@ -72,6 +72,7 @@ class AddNewAuthorSearchResult extends Component {
   render() {
     const {
       foreignAuthorId,
+      links,
       titleSlug,
       authorName,
       year,
@@ -148,10 +149,10 @@ class AddNewAuthorSearchResult extends Component {
                 }
 
                 {
-                  getMetadataUrl('author', foreignAuthorId) ?
+                  getMetadataUrl('author', foreignAuthorId, links) ?
                     <Link
                       className={styles.mbLink}
-                      to={getMetadataUrl('author', foreignAuthorId)}
+                      to={getMetadataUrl('author', foreignAuthorId, links)}
                       onPress={this.onMBLinkPress}
                     >
                       <Icon
@@ -222,6 +223,7 @@ class AddNewAuthorSearchResult extends Component {
 
 AddNewAuthorSearchResult.propTypes = {
   foreignAuthorId: PropTypes.string.isRequired,
+  links: PropTypes.arrayOf(PropTypes.object),
   titleSlug: PropTypes.string.isRequired,
   authorName: PropTypes.string.isRequired,
   year: PropTypes.number,

@@ -888,6 +888,7 @@
   "SearchAll": "Search All",
   "SearchBook": "Search Book",
   "SearchBoxPlaceHolder": "e.g. War and Peace, work:OL267096W, isbn:067003469X, asin:B00JCDK5ME",
+  "SearchByMetadataIdHelpText": "You can also search using the ID your metadata source uses for a book (e.g. edition:OL28477026M), work (e.g. work:OL453735W) or author (e.g. author:OL25712A), the ISBN (e.g. isbn:067003469X) or the ASIN (e.g. asin:B00JCDK5ME)",
   "SearchFiltered": "Search Filtered",
   "SearchForAllCutoffUnmetBooks": "Search for all Cutoff Unmet books",
   "SearchForAllMissingBooks": "Search for all missing books",
