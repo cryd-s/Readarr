@@ -14,7 +14,15 @@ using NzbDrone.Core.Exceptions;
 
 namespace NzbDrone.Core.MetadataSource.Hardcover
 {
-    public class HardcoverProxy : IMetadataProvider
+    // The shelves and lists of the account the API token belongs to
+    public interface IHardcoverListProxy
+    {
+        List<HardcoverListResource> GetLists();
+        List<HardcoverUserBookResource> GetBooksWithStatus(IEnumerable<int> statusIds);
+        List<HardcoverUserBookResource> GetListBooks(int listId);
+    }
+
+    public class HardcoverProxy : IMetadataProvider, IHardcoverListProxy
     {
         public const string ApiUrl = "https://api.hardcover.app/v1/graphql";
 
@@ -23,6 +31,12 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
 
         // Enough to cover the editions people actually have, without making an author page too heavy
         private const int EditionsPerBook = 100;
+
+        private const int ListPageSize = 100;
+        private const int MaxListPages = 50;
+
+        private const string ListBookFields =
+            "edition_id book { id title canonical_id contributions(where: {contributor_role: {slug: {_eq: \"author\"}}}) { author { id name canonical_id } } }";
 
         private const string AuthorFields = "id name slug bio born_date death_date canonical_id alternate_names image { url }";
 
@@ -62,6 +76,19 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
         private static readonly string EditionQuery =
             "query Edition($id: Int!) { editions(where: {id: {_eq: $id}}) { id book_id } }";
 
+        private static readonly string MeQuery = "query Me { me { id username } }";
+
+        private static readonly string ListsQuery =
+            "query Lists($userId: Int!) { lists(where: {user_id: {_eq: $userId}}, order_by: {name: asc}, limit: 200) { id name books_count } }";
+
+        private static readonly string StatusBooksQuery =
+            "query StatusBooks($userId: Int!, $statuses: [Int!]!, $limit: Int!, $offset: Int!) { user_books(where: {user_id: {_eq: $userId}, status_id: {_in: $statuses}}, " +
+            "order_by: {id: asc}, limit: $limit, offset: $offset) { " + ListBookFields + " } }";
+
+        private static readonly string ListBooksQuery =
+            "query ListBooks($listId: Int!, $limit: Int!, $offset: Int!) { list_books(where: {list_id: {_eq: $listId}}, " +
+            "order_by: {id: asc}, limit: $limit, offset: $offset) { " + ListBookFields + " } }";
+
         // Hardcover allows 60 requests a minute. Background work stays at 50, which leaves room
         // for searches someone is waiting for; those get a lane of their own.
         private static readonly TimeSpan RateLimit = TimeSpan.FromMilliseconds(1200);
@@ -73,6 +100,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
         // few requests, so a restart continues where the day stood instead of starting at zero.
         public const int DailyLimit = 5000;
         public const int ReservedForInteractive = 500;
+        public const int SaveCountEvery = 20;
 
         private static readonly object QuotaLock = new object();
         private static DateTime _quotaDay = DateTime.MinValue;
@@ -100,7 +128,6 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 {
                     return _quotaDay == DateTime.UtcNow.Date ? _usedToday : 0;
                 }
-        public const int SaveCountEvery = 20;
             }
         }
 
@@ -142,6 +169,12 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                     _quotaDay = today;
                     _usedToday = saved.HasValue ? saved.Value + SaveCountEvery : 0;
                     _quotaWarned = false;
+                }
+
+                if (retry)
+                {
+                    Count();
+                    return;
                 }
 
                 if (!MetadataRequestContext.IsInteractive && _usedToday >= DailyLimit - ReservedForInteractive)
@@ -191,6 +224,8 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             {
                 _logger.Debug(ex, "Could not read the Hardcover request count");
             }
+
+            return null;
         }
 
         public MetadataProviderType Type => MetadataProviderType.Hardcover;
@@ -205,12 +240,6 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             var metadata = HardcoverMapper.MapAuthor(FetchAuthor(foreignAuthorId));
 
             return new Author
-                if (retry)
-                {
-                    Count();
-                    return;
-                }
-
             {
                 Metadata = metadata,
                 CleanName = Parser.Parser.CleanAuthorName(metadata.Name),
@@ -224,8 +253,6 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             _logger.Debug("Getting author details from Hardcover for {0}", foreignAuthorId);
 
             var resource = FetchAuthor(foreignAuthorId);
-
-            return null;
             var metadata = HardcoverMapper.MapAuthor(resource);
             var mapped = new List<Tuple<Book, HardcoverBookResource>>();
 
@@ -400,6 +427,61 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 .ToList();
         }
 
+        public List<HardcoverListResource> GetLists()
+        {
+            return Execute(ListsQuery, new { userId = GetUserId() }).Lists?.Where(x => x != null).ToList() ?? new List<HardcoverListResource>();
+        }
+
+        public List<HardcoverUserBookResource> GetBooksWithStatus(IEnumerable<int> statusIds)
+        {
+            var statuses = statusIds.Distinct().ToList();
+
+            if (!statuses.Any())
+            {
+                return new List<HardcoverUserBookResource>();
+            }
+
+            var userId = GetUserId();
+
+            return GetPages(offset => Execute(StatusBooksQuery, new { userId, statuses, limit = ListPageSize, offset }).UserBooks);
+        }
+
+        public List<HardcoverUserBookResource> GetListBooks(int listId)
+        {
+            return GetPages(offset => Execute(ListBooksQuery, new { listId, limit = ListPageSize, offset }).ListBooks);
+        }
+
+        private int GetUserId()
+        {
+            var user = Execute(MeQuery, new { }).Me?.FirstOrDefault();
+
+            if (user == null || user.Id <= 0)
+            {
+                throw new HardcoverException("Hardcover did not say which account the API token belongs to.");
+            }
+
+            return user.Id;
+        }
+
+        private static List<HardcoverUserBookResource> GetPages(Func<int, List<HardcoverUserBookResource>> getPage)
+        {
+            var result = new List<HardcoverUserBookResource>();
+
+            for (var page = 0; page < MaxListPages; page++)
+            {
+                var items = getPage(page * ListPageSize) ?? new List<HardcoverUserBookResource>();
+
+                result.AddRange(items.Where(x => x?.Book != null));
+
+                if (items.Count < ListPageSize)
+                {
+                    break;
+                }
+            }
+
+            return result;
+        }
+
         private static List<int> GetBookIds(HardcoverData data)
         {
             return data.Editions?.Select(x => x.BookId).Where(x => x > 0).Distinct().ToList() ?? new List<int>();
@@ -485,6 +567,11 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
 
             for (var attempt = 0; attempt < 5; attempt++)
             {
+                if (attempt > 0)
+                {
+                    CountRequest(true);
+                }
+
                 var request = new HttpRequestBuilder(ApiUrl)
                     .Accept(HttpAccept.Json)
                     .SetHeader("Content-Type", "application/json")
@@ -567,11 +654,6 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             {
                 return result.Error.GetString();
             }
-                if (attempt > 0)
-                {
-                    CountRequest(true);
-                }
-
 
             return null;
         }

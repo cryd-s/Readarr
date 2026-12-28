@@ -108,23 +108,20 @@ function MetadataProvider(props) {
                 />
               </FormGroup>
 
-              {
-                settings.metadataProvider.value === 'hardcover' &&
-                  <FormGroup>
-                    <FormLabel>
-                      {translate('HardcoverApiToken')}
-                    </FormLabel>
+              <FormGroup>
+                <FormLabel>
+                  {translate('HardcoverApiToken')}
+                </FormLabel>
 
-                    <FormInputGroup
-                      type={inputTypes.PASSWORD}
-                      name="hardcoverApiToken"
-                      helpText={translate('HardcoverApiTokenHelpText')}
-                      helpLink="https://hardcover.app/account/api"
-                      onChange={onInputChange}
-                      {...settings.hardcoverApiToken}
-                    />
-                  </FormGroup>
-              }
+                <FormInputGroup
+                  type={inputTypes.PASSWORD}
+                  name="hardcoverApiToken"
+                  helpText={translate('HardcoverApiTokenHelpText')}
+                  helpLink="https://hardcover.app/account/api"
+                  onChange={onInputChange}
+                  {...settings.hardcoverApiToken}
+                />
+              </FormGroup>
             </FieldSet>
 
             <FieldSet legend={translate('CalibreMetadata')}>

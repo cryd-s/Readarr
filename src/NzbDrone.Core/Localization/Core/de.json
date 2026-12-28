@@ -598,7 +598,7 @@
     "MetadataProviderHelpText": "Wo neue Autoren und Bücher nachgeschlagen werden. Einträge, die schon in der Bibliothek sind, behalten die Quelle, aus der sie hinzugefügt wurden.",
     "MetadataProviderHelpTextWarning": "Jede Quelle hat eigene Kennungen. Ein Autor, der aus zwei Quellen hinzugefügt wird, erscheint deshalb doppelt. Abfragen bei Goodreads hängen an einem fremden Server, der derzeit unzuverlässig ist.",
     "HardcoverApiToken": "Hardcover-API-Token",
-    "HardcoverApiTokenHelpText": "Erstelle in den Kontoeinstellungen von Hardcover ein Token und füge es hier ein. Tokens laufen ab und müssen deshalb von Zeit zu Zeit ersetzt werden.",
+    "HardcoverApiTokenHelpText": "Wird für Hardcover als Metadatenquelle und für Hardcover-Importlisten gebraucht. Erstelle in den Kontoeinstellungen von Hardcover ein Token und füge es hier ein. Tokens laufen ab und müssen deshalb von Zeit zu Zeit ersetzt werden.",
     "MetadataSourceHelpText": "Alternative Metadaten Quelle (Leer lassen für Standard)",
     "MusicBrainzRecordingID": "MusicBrainz Aufnahme Id",
     "MusicBrainzReleaseID": "MusicBrainz Veröffentlichung Id",

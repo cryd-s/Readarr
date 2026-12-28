@@ -417,7 +417,7 @@
   "GrabSelected": "Grab Selected",
   "Group": "Group",
   "HardcoverApiToken": "Hardcover API Token",
-  "HardcoverApiTokenHelpText": "Create a token in your Hardcover account settings and paste it here. Tokens expire, so it has to be replaced from time to time.",
+  "HardcoverApiTokenHelpText": "Needed for Hardcover as metadata source and for Hardcover import lists. Create a token in your Hardcover account settings and paste it here. Tokens expire, so it has to be replaced from time to time.",
   "HardlinkCopyFiles": "Hardlink/Copy Files",
   "HasMonitoredBooksNoMonitoredBooksForThisAuthor": "No monitored books for this author",
   "HasPendingChangesNoChanges": "No Changes",

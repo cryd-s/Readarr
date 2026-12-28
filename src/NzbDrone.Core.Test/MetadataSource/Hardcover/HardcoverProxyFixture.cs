@@ -197,6 +197,21 @@ namespace NzbDrone.Core.Test.MetadataSource.Hardcover
         }
 
         [Test]
+        public void should_read_books_with_a_status_page_by_page()
+        {
+            var book = "{\"edition_id\":null,\"book\":{\"id\":1,\"title\":\"A\",\"contributions\":[{\"author\":{\"id\":2,\"name\":\"B\"}}]}}";
+
+            GivenResponse("{\"data\":{\"me\":[{\"id\":77,\"username\":\"reader\"}]}}");
+            GivenResponse("{\"data\":{\"user_books\":[" + string.Join(",", Enumerable.Repeat(book, 100)) + "]}}");
+            GivenResponse("{\"data\":{\"user_books\":[" + book + "]}}");
+
+            Subject.GetBooksWithStatus(new[] { 1 }).Should().HaveCount(101);
+
+            _requests.Should().HaveCount(3);
+            _requests[1].ContentSummary.Should().StartWith("query StatusBooks");
+        }
+
+        [Test]
         public void should_continue_the_daily_count_after_a_restart()
         {
             HardcoverProxy.ForgetDailyCount();

@@ -32,6 +32,49 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
 
         [JsonPropertyName("search")]
         public HardcoverSearchResource Search { get; set; }
+
+        [JsonPropertyName("me")]
+        public List<HardcoverUserResource> Me { get; set; }
+
+        [JsonPropertyName("user_books")]
+        public List<HardcoverUserBookResource> UserBooks { get; set; }
+
+        [JsonPropertyName("lists")]
+        public List<HardcoverListResource> Lists { get; set; }
+
+        [JsonPropertyName("list_books")]
+        public List<HardcoverUserBookResource> ListBooks { get; set; }
+    }
+
+    public class HardcoverUserResource
+    {
+        [JsonPropertyName("id")]
+        public int Id { get; set; }
+
+        [JsonPropertyName("username")]
+        public string Username { get; set; }
+    }
+
+    // A book on one of the user's shelves or lists, with the edition they picked, if any
+    public class HardcoverUserBookResource
+    {
+        [JsonPropertyName("edition_id")]
+        public int? EditionId { get; set; }
+
+        [JsonPropertyName("book")]
+        public HardcoverBookResource Book { get; set; }
+    }
+
+    public class HardcoverListResource
+    {
+        [JsonPropertyName("id")]
+        public int Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; }
+
+        [JsonPropertyName("books_count")]
+        public int? BooksCount { get; set; }
     }
 
     public class HardcoverSearchResource
