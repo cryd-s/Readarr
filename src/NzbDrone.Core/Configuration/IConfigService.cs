@@ -49,6 +49,7 @@ namespace NzbDrone.Core.Configuration
         int RssSyncInterval { get; set; }
         int MaximumSize { get; set; }
         int MinimumAge { get; set; }
+        bool RejectReleasesInOtherLanguages { get; set; }
 
         //UI
         int FirstDayOfWeek { get; set; }

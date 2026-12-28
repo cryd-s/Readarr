@@ -85,6 +85,20 @@ function IndexerOptions(props) {
               />
             </FormGroup>
 
+            <FormGroup>
+              <FormLabel>
+                {translate('RejectReleasesInOtherLanguages')}
+              </FormLabel>
+
+              <FormInputGroup
+                type={inputTypes.CHECK}
+                name="rejectReleasesInOtherLanguages"
+                helpText={translate('RejectReleasesInOtherLanguagesHelpText')}
+                onChange={onInputChange}
+                {...settings.rejectReleasesInOtherLanguages}
+              />
+            </FormGroup>
+
             <FormGroup
               advancedSettings={advancedSettings}
               isAdvanced={true}

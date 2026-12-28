@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books.Calibre;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
@@ -30,10 +31,12 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
             { "nor", Marker("norwegian|norsk") }
         };
 
+        private readonly IConfigService _configService;
         private readonly Logger _logger;
 
-        public ReleaseLanguageSpecification(Logger logger)
+        public ReleaseLanguageSpecification(IConfigService configService, Logger logger)
         {
+            _configService = configService;
             _logger = logger;
         }
 
@@ -42,6 +45,11 @@ namespace NzbDrone.Core.DecisionEngine.Specifications
 
         public virtual Decision IsSatisfiedBy(RemoteBook subject, SearchCriteriaBase searchCriteria)
         {
+            if (!_configService.RejectReleasesInOtherLanguages)
+            {
+                return Decision.Accept();
+            }
+
             var books = subject.Books ?? new List<Books.Book>();
             var editions = books.SelectMany(x => x.Editions?.Value ?? new List<Books.Edition>()).Where(x => x.Monitored).ToList();
 

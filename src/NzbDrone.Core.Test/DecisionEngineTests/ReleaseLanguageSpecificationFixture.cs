@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.DecisionEngine.Specifications;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
@@ -11,6 +12,20 @@ namespace NzbDrone.Core.Test.DecisionEngineTests
     [TestFixture]
     public class ReleaseLanguageSpecificationFixture : CoreTest<ReleaseLanguageSpecification>
     {
+        [SetUp]
+        public void Setup()
+        {
+            Mocker.GetMock<IConfigService>().Setup(x => x.RejectReleasesInOtherLanguages).Returns(true);
+        }
+
+        [Test]
+        public void should_accept_other_language_when_switched_off()
+        {
+            Mocker.GetMock<IConfigService>().Setup(x => x.RejectReleasesInOtherLanguages).Returns(false);
+
+            Subject.IsSatisfiedBy(GivenRelease("Michael.Ondaatje.Le.patient.anglais.FRENCH.EPUB", "ger"), null).Accepted.Should().BeTrue();
+        }
+
         private RemoteBook GivenRelease(string releaseTitle, string editionLanguage, string editionTitle = "Der englische Patient", string bookTitle = "The English Patient")
         {
             var book = new Book

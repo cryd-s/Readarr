@@ -798,6 +798,8 @@
   "RemotePathMappingCheckFilesGenericPermissions": "Download client {0} reported files in {1} but Readarr cannot see this directory.  You may need to adjust the folder's permissions.",
   "RemotePathMappingCheckFilesLocalWrongOSPath": "Local download client {0} reported files in {1} but this is not a valid {2} path.  Review your download client settings.",
   "RemotePathMappingCheckFilesWrongOSPath": "Remote download client {0} reported files in {1} but this is not a valid {2} path.  Review your remote path mappings and download client settings.",
+  "RejectReleasesInOtherLanguages": "Reject Releases in Other Languages",
+  "RejectReleasesInOtherLanguagesHelpText": "Reject a release whose title names a language (e.g. GERMAN, FRENCH) other than that of the monitored edition. Releases that name no language are not affected.",
   "RemotePathMappingCheckFolderPermissions": "Readarr can see but not access download directory {1}.  Likely permissions error.",
   "RemotePathMappingCheckGenericPermissions": "Download client {0} places downloads in {1} but Readarr cannot see this directory.  You may need to adjust the folder's permissions.",
   "RemotePathMappingCheckImportFailed": "Readarr failed to import a book.  Check your logs for details.",

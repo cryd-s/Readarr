@@ -124,6 +124,13 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("MinimumAge", value); }
         }
 
+        public bool RejectReleasesInOtherLanguages
+        {
+            get { return GetValueBoolean("RejectReleasesInOtherLanguages", true); }
+
+            set { SetValue("RejectReleasesInOtherLanguages", value); }
+        }
+
         public ProperDownloadTypes DownloadPropersAndRepacks
         {
             get { return GetValueEnum("DownloadPropersAndRepacks", ProperDownloadTypes.PreferAndUpgrade); }
