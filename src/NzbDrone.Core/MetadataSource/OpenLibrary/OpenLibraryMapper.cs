@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Books.Calibre;
 using NzbDrone.Core.MediaCover;
 
 namespace NzbDrone.Core.MetadataSource.OpenLibrary
@@ -167,7 +168,7 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
         }
 
         // A search result: the work with the one edition that matched best
-        public static Book MapSearchDoc(OpenLibrarySearchDoc doc)
+        public static Book MapSearchDoc(OpenLibrarySearchDoc doc, string preferredLanguage = null)
         {
             var searchEdition = doc.Editions?.Docs?.FirstOrDefault(x => x?.Key != null);
             var authorId = ToId(doc.AuthorKey?.FirstOrDefault());
@@ -210,6 +211,14 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                 SeriesLinks = new List<SeriesBookLink>(),
                 Editions = new List<Edition> { edition }
             };
+
+            // The work's own title is in whatever language it was first catalogued in. When the edition
+            // is in the language the library wants, its title is the one people will recognise.
+            if (preferredLanguage != null && edition.Language.CanonicalizeLanguage() == preferredLanguage && edition.Title.IsNotNullOrWhiteSpace())
+            {
+                book.Title = edition.Title;
+                book.CleanTitle = Parser.Parser.CleanAuthorName(edition.Title);
+            }
 
             book.ReleaseDate = GetReleaseDate(null, doc.FirstPublishYear, book.Editions.Value);
             book.Links.Add(new Links { Url = $"{SiteUrl}/works/{id}", Name = "Open Library" });

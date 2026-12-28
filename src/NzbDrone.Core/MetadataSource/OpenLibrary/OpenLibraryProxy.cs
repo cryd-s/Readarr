@@ -37,18 +37,21 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
         private readonly IHttpClient _httpClient;
         private readonly ICachedHttpResponseService _cachedHttpClient;
         private readonly ICached<string> _recentSearches;
+        private readonly IPreferredMetadataLanguage _preferredLanguage;
         private readonly IMetadataDbLinker _dbLinker;
         private readonly Logger _logger;
 
         public OpenLibraryProxy(IHttpClient httpClient,
                                 ICachedHttpResponseService cachedHttpClient,
                                 ICacheManager cacheManager,
+                                IPreferredMetadataLanguage preferredLanguage,
                                 IMetadataDbLinker dbLinker,
                                 Logger logger)
         {
             _httpClient = httpClient;
             _cachedHttpClient = cachedHttpClient;
             _recentSearches = cacheManager.GetCache<string>(GetType(), "recentSearches");
+            _preferredLanguage = preferredLanguage;
             _dbLinker = dbLinker;
             _logger = logger;
         }
@@ -126,6 +129,11 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
 
             string q;
 
+            // Open Library shows the edition in this language for each work it finds. Lookups by
+            // ISBN, ASIN or edition id name one exact edition and must not be steered away from it.
+            var language = query.Prefix == "isbn" || query.Prefix == "asin" || query.Prefix == "edition" ? null : _preferredLanguage.TwoLetterCode;
+            var language3 = language == null ? null : _preferredLanguage.ThreeLetterCode;
+
             switch (query.Prefix)
             {
                 case "author":
@@ -153,9 +161,9 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
             // A search someone is waiting for is kept for a while, because the search box asks again
             // for the same words. A library scan asks for thousands of different titles once, and
             // keeping those would only fill the cache.
-            foreach (var doc in Search(q, SearchFields, 1, 20, MetadataRequestContext.IsInteractive).Docs)
+            foreach (var doc in Search(q, SearchFields, 1, 20, MetadataRequestContext.IsInteractive, language).Docs)
             {
-                var book = OpenLibraryMapper.MapSearchDoc(doc);
+                var book = OpenLibraryMapper.MapSearchDoc(doc, language3);
 
                 if (book == null)
                 {
@@ -374,7 +382,7 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
             return result?.Entries ?? new List<OpenLibraryEditionResource>();
         }
 
-        private OpenLibrarySearchResource<OpenLibrarySearchDoc> Search(string query, string fields, int page, int limit, bool useCache)
+        private OpenLibrarySearchResource<OpenLibrarySearchDoc> Search(string query, string fields, int page, int limit, bool useCache, string language = null)
         {
             var request = BuildRequest("search.json");
 
@@ -383,6 +391,11 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                 .AddQueryParam("fields", fields)
                 .AddQueryParam("page", page)
                 .AddQueryParam("limit", limit);
+
+            if (language.IsNotNullOrWhiteSpace())
+            {
+                request.Url = request.Url.AddQueryParam("lang", language);
+            }
 
             OpenLibrarySearchResource<OpenLibrarySearchDoc> result;
 

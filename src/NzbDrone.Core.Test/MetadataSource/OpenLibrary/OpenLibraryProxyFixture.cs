@@ -86,5 +86,29 @@ namespace NzbDrone.Core.Test.MetadataSource.OpenLibrary
 
             _plain.Should().HaveCount(2);
         }
+
+        [Test]
+        public void should_ask_for_editions_in_the_library_language()
+        {
+            Mocker.GetMock<IPreferredMetadataLanguage>().SetupGet(x => x.TwoLetterCode).Returns("de");
+            Mocker.GetMock<IPreferredMetadataLanguage>().SetupGet(x => x.ThreeLetterCode).Returns("deu");
+
+            _content = "{\"numFound\":1,\"docs\":[{\"key\":\"/works/OL82563W\",\"title\":\"Harry Potter and the Philosopher's Stone\",\"author_key\":[\"OL23919A\"],\"author_name\":[\"J. K. Rowling\"],\"editions\":{\"docs\":[{\"key\":\"/books/OL1M\",\"title\":\"Harry Potter und der Stein der Weisen\",\"language\":[\"ger\"]}]}}]}";
+
+            var books = Subject.SearchForNewBook("harry potter", null);
+
+            _plain.Should().ContainSingle().Which.Url.FullUri.Should().Contain("lang=de");
+            books.Should().ContainSingle().Which.Title.Should().Be("Harry Potter und der Stein der Weisen");
+        }
+
+        [Test]
+        public void should_not_steer_an_isbn_lookup_to_another_edition()
+        {
+            Mocker.GetMock<IPreferredMetadataLanguage>().SetupGet(x => x.TwoLetterCode).Returns("de");
+
+            Subject.SearchByIsbn("9780552166669");
+
+            _plain.Should().ContainSingle().Which.Url.FullUri.Should().NotContain("lang=");
+        }
     }
 }
