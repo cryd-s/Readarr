@@ -4,6 +4,7 @@ using FizzWare.NBuilder;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.ImportLists;
 using NzbDrone.Core.ImportLists.Exclusions;
 using NzbDrone.Core.MetadataSource;
@@ -327,6 +328,135 @@ namespace NzbDrone.Core.Test.ImportListTests
                 .Verify(v => v.AddAuthors(It.Is<List<Author>>(t => t.Count == 1 &&
                                                                    t.First().AddOptions.BooksToMonitor.Count == expectedBooksMonitored &&
                                                                    t.First().Monitored == expectedAuthorMonitored), false));
+        }
+
+        private void WithOpenLibrary()
+        {
+            Mocker.GetMock<IConfigService>().SetupGet(x => x.MetadataProvider).Returns(MetadataProviderType.OpenLibrary);
+        }
+
+        private static Book OpenLibraryBook(string title, string author)
+        {
+            return new Book
+            {
+                Title = title,
+                ForeignBookId = "OL893415W",
+                AuthorMetadata = new AuthorMetadata { ForeignAuthorId = "OL79034A", Name = author },
+                Editions = new List<Edition>
+                {
+                    new Edition { ForeignEditionId = "OL1M", Monitored = false },
+                    new Edition { ForeignEditionId = "OL2M", Monitored = true }
+                }
+            };
+        }
+
+        [Test]
+        public void should_add_goodreads_list_item_under_the_id_of_the_configured_source()
+        {
+            WithOpenLibrary();
+            WithSecondBook();
+            _importListReports.RemoveAt(0);
+            _importListReports[0].Book = "Dune (Dune Chronicles, #1)";
+            _importListReports[0].Author = "Frank Herbert";
+
+            Mocker.GetMock<ISearchForNewBook>()
+                .Setup(v => v.SearchForNewBook("Dune (Dune Chronicles, #1)", "Frank Herbert", false))
+                .Returns(new List<Book> { OpenLibraryBook("Dune Messiah", "Frank Herbert"), OpenLibraryBook("Dune", "Frank Herbert") });
+
+            Subject.Execute(new ImportListSyncCommand());
+
+            Mocker.GetMock<IGoodreadsProxy>().Verify(v => v.GetBookInfo(It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+            Mocker.GetMock<IGoodreadsSearchProxy>().Verify(v => v.Search(It.IsAny<string>()), Times.Never());
+
+            Mocker.GetMock<IAddBookService>()
+                .Verify(v => v.AddBooks(It.Is<List<Book>>(t => t.Count == 1 &&
+                                                               t[0].ForeignBookId == "OL893415W" &&
+                                                               t[0].Editions.Value.Single().ForeignEditionId == "OL2M" &&
+                                                               t[0].Author.Value.Metadata.Value.ForeignAuthorId == "OL79034A"),
+                                        false));
+        }
+
+        [Test]
+        public void should_not_add_goodreads_list_item_the_configured_source_does_not_know()
+        {
+            WithOpenLibrary();
+            WithSecondBook();
+            _importListReports.RemoveAt(0);
+
+            Mocker.GetMock<ISearchForNewBook>()
+                .Setup(v => v.SearchForNewBook(It.IsAny<string>(), It.IsAny<string>(), false))
+                .Returns(new List<Book> { OpenLibraryBook("Something Else", "Linkin Park"), OpenLibraryBook("Meteora 2", "Somebody Else") });
+
+            Subject.Execute(new ImportListSyncCommand());
+            Subject.Execute(new ImportListSyncCommand());
+
+            // the miss is remembered, the source is not asked again at the next sync
+            Mocker.GetMock<ISearchForNewBook>().Verify(v => v.SearchForNewBook(It.IsAny<string>(), It.IsAny<string>(), false), Times.Once());
+
+            Mocker.GetMock<IAddBookService>().Verify(v => v.AddBooks(It.Is<List<Book>>(t => t.Count == 0), false));
+        }
+
+        [Test]
+        public void should_keep_ids_of_the_configured_source_as_they_are()
+        {
+            Mocker.GetMock<IConfigService>().SetupGet(x => x.MetadataProvider).Returns(MetadataProviderType.Hardcover);
+            _importListReports[0] = new ImportListItemInfo
+            {
+                Author = "Andy Weir",
+                AuthorGoodreadsId = "hc-204214",
+                Book = "Project Hail Mary",
+                BookGoodreadsId = "hc-427578",
+                EditionGoodreadsId = "hc-30405274"
+            };
+
+            Subject.Execute(new ImportListSyncCommand());
+
+            Mocker.GetMock<ISearchForNewBook>().Verify(v => v.SearchForNewBook(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+
+            Mocker.GetMock<IAddBookService>()
+                .Verify(v => v.AddBooks(It.Is<List<Book>>(t => t.Count == 1 &&
+                                                               t[0].ForeignBookId == "hc-427578" &&
+                                                               t[0].Editions.Value.Single().ForeignEditionId == "hc-30405274"),
+                                        false));
+        }
+
+        [Test]
+        public void should_recognise_a_book_already_in_the_library_by_title()
+        {
+            WithOpenLibrary();
+            WithSecondBook();
+            _importListReports.RemoveAt(0);
+
+            Mocker.GetMock<IAuthorService>().Setup(v => v.FindByName("Linkin Park")).Returns(new Author { Id = 1, AuthorMetadataId = 7 });
+            Mocker.GetMock<IBookService>().Setup(v => v.FindByTitle(7, "Meteora 2")).Returns(new Book
+            {
+                Id = 3,
+                ForeignBookId = "OL5W",
+                Monitored = true,
+                AuthorMetadata = new AuthorMetadata { ForeignAuthorId = "OL9A", Name = "Linkin Park" },
+                Editions = new List<Edition>()
+            });
+            Mocker.GetMock<IBookService>().Setup(v => v.FindById("OL5W")).Returns(new Book { Id = 3, ForeignBookId = "OL5W", Monitored = true });
+
+            Subject.Execute(new ImportListSyncCommand());
+
+            Mocker.GetMock<ISearchForNewBook>().Verify(v => v.SearchForNewBook(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never());
+            Mocker.GetMock<IAddBookService>().Verify(v => v.AddBooks(It.Is<List<Book>>(t => t.Count == 0), false));
+        }
+
+        [Test]
+        public void should_look_up_an_author_item_in_the_configured_source()
+        {
+            WithOpenLibrary();
+
+            Mocker.GetMock<ISearchForNewAuthor>()
+                .Setup(v => v.SearchForNewAuthor("Linkin Park"))
+                .Returns(new List<Author> { new Author { Metadata = new AuthorMetadata { ForeignAuthorId = "OL9A", Name = "Linkin Park" } } });
+
+            Subject.Execute(new ImportListSyncCommand());
+
+            Mocker.GetMock<IAddAuthorService>()
+                .Verify(v => v.AddAuthors(It.Is<List<Author>>(t => t.Count == 1 && t[0].Metadata.Value.ForeignAuthorId == "OL9A"), false));
         }
 
         [Test]

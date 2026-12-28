@@ -103,7 +103,8 @@ namespace NzbDrone.Core.Books
 
         private Book AddSkyhookData(Book newBook)
         {
-            var editionId = newBook.Editions.Value.Single(x => x.Monitored).ForeignEditionId;
+            // An import list does not always name an edition
+            var editionId = newBook.Editions?.Value?.FirstOrDefault(x => x.Monitored)?.ForeignEditionId;
 
             Tuple<string, Book, List<AuthorMetadata>> tuple = null;
             try
@@ -124,8 +125,14 @@ namespace NzbDrone.Core.Books
             newBook.Added = DateTime.UtcNow;
 
             newBook.Editions = tuple.Item2.Editions.Value;
+
+            // The edition asked for, or else the one the metadata source suggests
+            var monitored = newBook.Editions.Value.FirstOrDefault(x => x.ForeignEditionId == editionId) ??
+                            newBook.Editions.Value.FirstOrDefault(x => x.Monitored) ??
+                            newBook.Editions.Value.First();
+
             newBook.Editions.Value.ForEach(x => x.Monitored = false);
-            newBook.Editions.Value.Single(x => x.ForeignEditionId == editionId).Monitored = true;
+            monitored.Monitored = true;
 
             var metadata = tuple.Item3.FirstOrDefault(x => x.ForeignAuthorId == tuple.Item1);
             newBook.AuthorMetadata = metadata;

@@ -1,11 +1,14 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using NLog;
+using NzbDrone.Common.Cache;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Commands;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.ImportLists.Exclusions;
 using NzbDrone.Core.IndexerSearch;
@@ -13,6 +16,7 @@ using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.MetadataSource.Goodreads;
+using NzbDrone.Core.Parser;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.ImportLists
@@ -32,7 +36,14 @@ namespace NzbDrone.Core.ImportLists
         private readonly IAddBookService _addBookService;
         private readonly IEventAggregator _eventAggregator;
         private readonly IManageCommandQueue _commandQueueManager;
+        private readonly IConfigService _configService;
+        private readonly ISearchForNewBook _bookSearch;
+        private readonly ISearchForNewAuthor _authorSearch;
         private readonly Logger _logger;
+
+        // What a list item turned out to be in the configured metadata source: book, edition and author id,
+        // or an empty array when nothing matched. Saves asking again at every sync.
+        private readonly ICached<string[]> _translated = new Cached<string[]>();
 
         public ImportListSyncService(IImportListFactory importListFactory,
                                      IImportListExclusionService importListExclusionService,
@@ -47,6 +58,9 @@ namespace NzbDrone.Core.ImportLists
                                      IAddBookService addBookService,
                                      IEventAggregator eventAggregator,
                                      IManageCommandQueue commandQueueManager,
+                                     IConfigService configService,
+                                     ISearchForNewBook bookSearch,
+                                     ISearchForNewAuthor authorSearch,
                                      Logger logger)
         {
             _importListFactory = importListFactory;
@@ -62,6 +76,9 @@ namespace NzbDrone.Core.ImportLists
             _addBookService = addBookService;
             _eventAggregator = eventAggregator;
             _commandQueueManager = commandQueueManager;
+            _configService = configService;
+            _bookSearch = bookSearch;
+            _authorSearch = authorSearch;
             _logger = logger;
         }
 
@@ -108,6 +125,8 @@ namespace NzbDrone.Core.ImportLists
             var reportNumber = 1;
 
             var listExclusions = _importListExclusionService.All();
+            var translate = _configService.MetadataProvider != MetadataProviderType.Goodreads;
+            var notFound = 0;
 
             foreach (var report in items)
             {
@@ -115,11 +134,17 @@ namespace NzbDrone.Core.ImportLists
 
                 reportNumber++;
 
+                if (translate && !Translate(report))
+                {
+                    notFound++;
+                    continue;
+                }
+
                 var importList = _importListFactory.Get(report.ImportListId);
 
                 if (report.Book.IsNotNullOrWhiteSpace() || report.EditionGoodreadsId.IsNotNullOrWhiteSpace())
                 {
-                    if (report.EditionGoodreadsId.IsNullOrWhiteSpace() || report.AuthorGoodreadsId.IsNullOrWhiteSpace() || report.BookGoodreadsId.IsNullOrWhiteSpace())
+                    if (!translate && (report.EditionGoodreadsId.IsNullOrWhiteSpace() || report.AuthorGoodreadsId.IsNullOrWhiteSpace() || report.BookGoodreadsId.IsNullOrWhiteSpace()))
                     {
                         MapBookReport(report);
                     }
@@ -128,7 +153,7 @@ namespace NzbDrone.Core.ImportLists
                 }
                 else if (report.Author.IsNotNullOrWhiteSpace() || report.AuthorGoodreadsId.IsNotNullOrWhiteSpace())
                 {
-                    if (report.AuthorGoodreadsId.IsNullOrWhiteSpace())
+                    if (!translate && report.AuthorGoodreadsId.IsNullOrWhiteSpace())
                     {
                         MapAuthorReport(report);
                     }
@@ -142,6 +167,11 @@ namespace NzbDrone.Core.ImportLists
 
             var message = string.Format($"Import List Sync Completed. Items found: {items.Count}, Authors added: {authorsToAdd.Count}, Books added: {booksToAdd.Count}");
 
+            if (notFound > 0)
+            {
+                message += $", Not found at {_configService.MetadataProvider}: {notFound}";
+            }
+
             _logger.ProgressInfo(message);
 
             var toRefresh = addedAuthors.Select(x => x.Id).Concat(addedBooks.Select(x => x.Author.Value.Id)).Distinct().ToList();
@@ -151,6 +181,208 @@ namespace NzbDrone.Core.ImportLists
             }
 
             return processed;
+        }
+
+        // Lists name their items with the ids of one source, mostly Goodreads. New items are to come from the
+        // configured source, so an item with another id is looked up there by title and author instead.
+        // Returns false when the item cannot be used.
+        private bool Translate(ImportListItemInfo report)
+        {
+            var isBook = report.Book.IsNotNullOrWhiteSpace() || report.BookGoodreadsId.IsNotNullOrWhiteSpace() || report.EditionGoodreadsId.IsNotNullOrWhiteSpace();
+
+            return isBook ? TranslateBook(report) : TranslateAuthor(report);
+        }
+
+        private bool IsFromConfiguredSource(string foreignId)
+        {
+            return foreignId.IsNotNullOrWhiteSpace() && ForeignIds.GetProvider(foreignId) == _configService.MetadataProvider;
+        }
+
+        private bool TranslateBook(ImportListItemInfo report)
+        {
+            // Ids of the configured source, from a Hardcover list or another instance of this application, work as they are
+            if (IsFromConfiguredSource(report.BookGoodreadsId) && IsFromConfiguredSource(report.AuthorGoodreadsId) &&
+                (report.EditionGoodreadsId.IsNullOrWhiteSpace() || IsFromConfiguredSource(report.EditionGoodreadsId)))
+            {
+                return true;
+            }
+
+            // Already in the library, under the id the list uses or under the same title
+            var edition = report.EditionGoodreadsId.IsNotNullOrWhiteSpace() ? _editionService.GetEditionByForeignEditionId(report.EditionGoodreadsId) : null;
+            var existing = edition?.Book?.Value ?? (report.BookGoodreadsId.IsNotNullOrWhiteSpace() ? _bookService.FindById(report.BookGoodreadsId) : null);
+
+            if (existing == null && report.Book.IsNotNullOrWhiteSpace() && report.Author.IsNotNullOrWhiteSpace())
+            {
+                var author = _authorService.FindByName(report.Author);
+
+                if (author != null)
+                {
+                    existing = _bookService.FindByTitle(author.AuthorMetadataId, report.Book);
+                }
+            }
+
+            if (existing != null)
+            {
+                report.BookGoodreadsId = existing.ForeignBookId;
+                report.EditionGoodreadsId = edition?.ForeignEditionId ?? existing.Editions?.Value?.FirstOrDefault(x => x.Monitored)?.ForeignEditionId;
+                report.AuthorGoodreadsId = existing.AuthorMetadata.Value.ForeignAuthorId;
+                report.Author ??= existing.AuthorMetadata.Value.Name;
+                report.Book ??= existing.Title;
+
+                return true;
+            }
+
+            if (report.Book.IsNullOrWhiteSpace())
+            {
+                _logger.Debug("List item {0} has a Goodreads id but no title, it cannot be looked up at {1}", report.EditionGoodreadsId ?? report.BookGoodreadsId, _configService.MetadataProvider);
+                return false;
+            }
+
+            var key = $"book|{_configService.MetadataProvider}|{report.Author}|{report.Book}".ToLowerInvariant();
+            var ids = _translated.Find(key);
+
+            if (ids == null)
+            {
+                Book match;
+
+                try
+                {
+                    match = _bookSearch.SearchForNewBook(report.Book, report.Author, false)
+                        .FirstOrDefault(x => SameTitle(x.Title, report.Book) && (report.Author.IsNullOrWhiteSpace() || SameName(x.AuthorMetadata?.Value?.Name, report.Author)));
+                }
+                catch (Exception ex)
+                {
+                    // Not remembered: the source may answer at the next sync
+                    _logger.Warn(ex, "Could not look up list item {0} - {1} at {2}", report.Author, report.Book, _configService.MetadataProvider);
+                    return false;
+                }
+
+                if (match == null)
+                {
+                    ids = Array.Empty<string>();
+                    _translated.Set(key, ids, TimeSpan.FromDays(1));
+                }
+                else
+                {
+                    var matchedEdition = match.Editions?.Value?.FirstOrDefault(x => x.Monitored) ?? match.Editions?.Value?.FirstOrDefault();
+
+                    ids = new[] { match.ForeignBookId, matchedEdition?.ForeignEditionId, match.AuthorMetadata.Value.ForeignAuthorId, match.AuthorMetadata.Value.Name };
+                    _translated.Set(key, ids, TimeSpan.FromDays(7));
+                }
+            }
+
+            if (ids.Length == 0)
+            {
+                _logger.Debug("List item {0} - {1} was not found at {2}", report.Author, report.Book, _configService.MetadataProvider);
+                return false;
+            }
+
+            _logger.Trace("Mapped list item {0} - {1} to [{2}]", report.Author, report.Book, ids[0]);
+
+            report.BookGoodreadsId = ids[0];
+            report.EditionGoodreadsId = ids[1];
+            report.AuthorGoodreadsId = ids[2];
+            report.Author = ids[3];
+
+            return true;
+        }
+
+        private bool TranslateAuthor(ImportListItemInfo report)
+        {
+            if (IsFromConfiguredSource(report.AuthorGoodreadsId))
+            {
+                return true;
+            }
+
+            var existing = report.AuthorGoodreadsId.IsNotNullOrWhiteSpace() ? _authorService.FindById(report.AuthorGoodreadsId) : null;
+
+            if (existing == null && report.Author.IsNotNullOrWhiteSpace())
+            {
+                existing = _authorService.FindByName(report.Author);
+            }
+
+            if (existing != null)
+            {
+                report.AuthorGoodreadsId = existing.ForeignAuthorId;
+                report.Author ??= existing.Name;
+
+                return true;
+            }
+
+            if (report.Author.IsNullOrWhiteSpace())
+            {
+                return false;
+            }
+
+            var key = $"author|{_configService.MetadataProvider}|{report.Author}".ToLowerInvariant();
+            var ids = _translated.Find(key);
+
+            if (ids == null)
+            {
+                Author match;
+
+                try
+                {
+                    match = _authorSearch.SearchForNewAuthor(report.Author).FirstOrDefault(x => SameName(x.Metadata?.Value?.Name, report.Author));
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warn(ex, "Could not look up list item {0} at {1}", report.Author, _configService.MetadataProvider);
+                    return false;
+                }
+
+                ids = match == null ? Array.Empty<string>() : new[] { match.Metadata.Value.ForeignAuthorId, match.Metadata.Value.Name };
+                _translated.Set(key, ids, TimeSpan.FromDays(match == null ? 1 : 7));
+            }
+
+            if (ids.Length == 0)
+            {
+                _logger.Debug("List item {0} was not found at {1}", report.Author, _configService.MetadataProvider);
+                return false;
+            }
+
+            report.AuthorGoodreadsId = ids[0];
+            report.Author = ids[1];
+
+            return true;
+        }
+
+        private static bool SameName(string a, string b)
+        {
+            if (a.IsNullOrWhiteSpace() || b.IsNullOrWhiteSpace())
+            {
+                return false;
+            }
+
+            return a.CleanAuthorName().FuzzyMatch(b.CleanAuthorName()) >= 0.8;
+        }
+
+        // "Dune (Dune Chronicles #1)" and "Dune" are the same book; so are a title with and without its subtitle
+        private static bool SameTitle(string a, string b)
+        {
+            if (a.IsNullOrWhiteSpace() || b.IsNullOrWhiteSpace())
+            {
+                return false;
+            }
+
+            var first = a.RemoveBracketsAndContents().CleanAuthorName();
+            var second = b.RemoveBracketsAndContents().CleanAuthorName();
+
+            if (first.IsNullOrWhiteSpace() || second.IsNullOrWhiteSpace())
+            {
+                return false;
+            }
+
+            if (first.FuzzyMatch(second) >= 0.8)
+            {
+                return true;
+            }
+
+            var firstMain = a.RemoveBracketsAndContents().Split(':')[0].CleanAuthorName();
+            var secondMain = b.RemoveBracketsAndContents().Split(':')[0].CleanAuthorName();
+
+            return firstMain.IsNotNullOrWhiteSpace() && secondMain.IsNotNullOrWhiteSpace() && firstMain.FuzzyMatch(secondMain) >= 0.9 &&
+                   (first.StartsWith(second) || second.StartsWith(first));
         }
 
         private void MapBookReport(ImportListItemInfo report)
@@ -328,7 +560,7 @@ namespace NzbDrone.Core.ImportLists
                     }
                 };
 
-                if (report.EditionGoodreadsId.IsNotNullOrWhiteSpace() && int.TryParse(report.EditionGoodreadsId, out var goodreadsId))
+                if (report.EditionGoodreadsId.IsNotNullOrWhiteSpace())
                 {
                     toAdd.Editions.Value.Add(new Edition
                     {
