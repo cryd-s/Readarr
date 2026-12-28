@@ -5,13 +5,18 @@ This is a community fork of [Readarr](https://github.com/Readarr/Readarr), the e
 What this fork changes:
 
 - **Metadata works again.** Books and authors come directly from [Open Library](https://openlibrary.org) (the default, no account needed) or from [Hardcover](https://hardcover.app) (needs your own free API token, entered under Settings > Metadata). The old Goodreads based server can still be selected.
-- **A handful of fixes** that were waiting upstream: multi-format releases, `{{` and `}}` in naming formats, `.opus` audio files, large author images in the add dialog.
+- **Existing libraries can move.** Settings > Metadata lists the authors that still carry Goodreads ids, looks them up in the new source and shows what it found before anything changes. Moving them keeps files, history and monitoring; a backup is made first.
+- **Import lists follow the metadata source.** Items from Goodreads lists are looked up in the configured source instead of being added with Goodreads ids. There is also an import list for the reading statuses and lists of a Hardcover account.
+- **Language aware.** Searches prefer editions in the language of the library, and releases marked with another language than the wanted edition are rejected (Settings > Indexers > Options).
+- **A handful of fixes** that were waiting upstream: multi-format releases, `{{` and `}}` in naming formats, `.opus` audio files, large author images in the add dialog, filenames limited to 255 characters.
+- **Calibre-Web Automated** as a connection.
 - **No error reports are sent** to the Servarr team's servers.
 
 Known limits:
 
-- Items already in a library keep their Goodreads IDs and keep using the old server, which only answers for what it has cached. Authors and books added with this fork use the new sources.
-- The Hardcover source is new and has seen little real-world use. Please report problems.
+- Authors that are not moved keep their Goodreads ids and keep using the old server, which only answers for what it has cached.
+- When moving, a book the new source does not list, or that the metadata profile filters out, is not carried over. The preview names these books. Those with files stay in the library as they are.
+- The Hardcover source and the Hardcover import list are new and have seen little real-world use. Please report problems.
 
 ## Docker
 
