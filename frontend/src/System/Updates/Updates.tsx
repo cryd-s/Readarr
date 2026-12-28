@@ -284,8 +284,8 @@ function Updates() {
               <div>
                 <InlineMarkdown
                   data={translate('InstallMajorVersionUpdateMessageLink', {
-                    domain: 'readarr.com',
-                    url: 'https://readarr.com/#downloads',
+                    domain: 'github.com/cryd-s/Readarr',
+                    url: 'https://github.com/cryd-s/Readarr#docker',
                   })}
                 />
               </div>

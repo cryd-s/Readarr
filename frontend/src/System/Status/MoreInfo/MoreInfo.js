@@ -17,32 +17,17 @@ class MoreInfo extends Component {
         <DescriptionList>
           <DescriptionListItemTitle>Home page</DescriptionListItemTitle>
           <DescriptionListItemDescription>
-            <Link to="https://readarr.com/">readarr.com</Link>
+            <Link to="https://github.com/cryd-s/Readarr">github.com/cryd-s/Readarr</Link>
           </DescriptionListItemDescription>
 
           <DescriptionListItemTitle>Wiki</DescriptionListItemTitle>
           <DescriptionListItemDescription>
-            <Link to="https://wiki.servarr.com/readarr">Wiki</Link>
+            <Link to="https://wiki.servarr.com/readarr">Wiki of the original Readarr</Link>
           </DescriptionListItemDescription>
 
-          <DescriptionListItemTitle>Reddit</DescriptionListItemTitle>
+          <DescriptionListItemTitle>Bugs and Feature Requests</DescriptionListItemTitle>
           <DescriptionListItemDescription>
-            <Link to="https://www.reddit.com/r/Readarr/">Readarr</Link>
-          </DescriptionListItemDescription>
-
-          <DescriptionListItemTitle>Discord</DescriptionListItemTitle>
-          <DescriptionListItemDescription>
-            <Link to="https://readarr.com/discord">Readarr on Discord</Link>
-          </DescriptionListItemDescription>
-
-          <DescriptionListItemTitle>Source</DescriptionListItemTitle>
-          <DescriptionListItemDescription>
-            <Link to="https://github.com/readarr/Readarr/">github.com/Readarr/Readarr</Link>
-          </DescriptionListItemDescription>
-
-          <DescriptionListItemTitle>Feature Requests</DescriptionListItemTitle>
-          <DescriptionListItemDescription>
-            <Link to="https://github.com/readarr/Readarr/issues">github.com/Readarr/Readarr/issues</Link>
+            <Link to="https://github.com/cryd-s/Readarr/issues">github.com/cryd-s/Readarr/issues</Link>
           </DescriptionListItemDescription>
 
         </DescriptionList>
