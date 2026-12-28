@@ -1,0 +1,43 @@
+.info {
+  margin-bottom: 15px;
+  max-width: 900px;
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+  gap: 10px;
+}
+
+.progress {
+  color: var(--helpTextColor);
+}
+
+.select {
+  width: 40px;
+}
+
+.unmatched {
+  max-width: 350px;
+  white-space: normal;
+}
+
+.withFiles,
+.message {
+  color: var(--helpTextColor);
+  white-space: normal;
+  font-size: 12px;
+}
+
+.success {
+  color: var(--successColor);
+}
+
+.warning {
+  color: var(--warningColor);
+}
+
+.danger {
+  color: var(--dangerColor);
+}
