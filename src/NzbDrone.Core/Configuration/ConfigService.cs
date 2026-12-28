@@ -284,6 +284,13 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("HardcoverApiToken", value); }
         }
 
+        public string HardcoverRequestCount
+        {
+            get { return GetValue("HardcoverRequestCount", ""); }
+
+            set { SetValue("HardcoverRequestCount", value); }
+        }
+
         public string MetadataSource
         {
             get { return GetValue("MetadataSource", ""); }

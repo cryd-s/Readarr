@@ -71,6 +71,7 @@ namespace NzbDrone.Core.Configuration
         string MetadataSource { get; set; }
         MetadataProviderType MetadataProvider { get; set; }
         string HardcoverApiToken { get; set; }
+        string HardcoverRequestCount { get; set; }
         WriteAudioTagsType WriteAudioTags { get; set; }
         bool ScrubAudioTags { get; set; }
         WriteBookTagsType WriteBookTags { get; set; }

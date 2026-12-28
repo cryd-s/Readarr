@@ -69,8 +69,8 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
 
         // The free plan allows 5,000 requests a day. A library scan alone can use all of them, after
         // which nothing works until the next day. Background work therefore stops early and leaves
-        // the rest for searches someone is waiting for. The count is kept in memory: it starts again
-        // when the app restarts, so it can undercount on such a day.
+        // the rest for searches someone is waiting for. The count is written to the settings every
+        // few requests, so a restart continues where the day stood instead of starting at zero.
         public const int DailyLimit = 5000;
         public const int ReservedForInteractive = 500;
 
@@ -100,6 +100,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 {
                     return _quotaDay == DateTime.UtcNow.Date ? _usedToday : 0;
                 }
+        public const int SaveCountEvery = 20;
             }
         }
 
@@ -113,14 +114,33 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             }
         }
 
-        private void CountRequest()
+        // Every request sent counts against the allowance, a repeated one included. Only the first
+        // attempt of a lookup can be refused; one that is under way is finished.
+        // As after a start of the application: the next request reads the saved count
+        public static void ForgetDailyCount()
         {
             lock (QuotaLock)
             {
-                if (_quotaDay != DateTime.UtcNow.Date)
+                _quotaDay = DateTime.MinValue;
+                _usedToday = 0;
+                _quotaWarned = false;
+            }
+        }
+
+        private void CountRequest(bool retry = false)
+        {
+            lock (QuotaLock)
+            {
+                var today = DateTime.UtcNow.Date;
+
+                if (_quotaDay != today)
                 {
-                    _quotaDay = DateTime.UtcNow.Date;
-                    _usedToday = 0;
+                    // First request after a start: carry on from the saved count. Up to SaveCountEvery
+                    // requests may have been sent since it was saved, so assume they all were.
+                    var saved = _quotaDay == DateTime.MinValue ? ReadSavedCount(today) : null;
+
+                    _quotaDay = today;
+                    _usedToday = saved.HasValue ? saved.Value + SaveCountEvery : 0;
                     _quotaWarned = false;
                 }
 
@@ -135,7 +155,41 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                     throw new HardcoverException("Hardcover's daily request allowance is nearly used up; background lookups pause until tomorrow.");
                 }
 
-                _usedToday++;
+                Count();
+            }
+        }
+
+        private void Count()
+        {
+            _usedToday++;
+
+            if (_usedToday % SaveCountEvery == 0)
+            {
+                try
+                {
+                    _configService.HardcoverRequestCount = FormattableString.Invariant($"{_quotaDay:yyyy-MM-dd}:{_usedToday}");
+                }
+                catch (Exception ex)
+                {
+                    _logger.Debug(ex, "Could not save the Hardcover request count");
+                }
+            }
+        }
+
+        private int? ReadSavedCount(DateTime today)
+        {
+            try
+            {
+                var parts = (_configService.HardcoverRequestCount ?? string.Empty).Split(':');
+
+                if (parts.Length == 2 && parts[0] == today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) && int.TryParse(parts[1], out var used) && used >= 0)
+                {
+                    return used;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Could not read the Hardcover request count");
             }
         }
 
@@ -151,6 +205,12 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             var metadata = HardcoverMapper.MapAuthor(FetchAuthor(foreignAuthorId));
 
             return new Author
+                if (retry)
+                {
+                    Count();
+                    return;
+                }
+
             {
                 Metadata = metadata,
                 CleanName = Parser.Parser.CleanAuthorName(metadata.Name),
@@ -164,6 +224,8 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             _logger.Debug("Getting author details from Hardcover for {0}", foreignAuthorId);
 
             var resource = FetchAuthor(foreignAuthorId);
+
+            return null;
             var metadata = HardcoverMapper.MapAuthor(resource);
             var mapped = new List<Tuple<Book, HardcoverBookResource>>();
 
@@ -505,6 +567,11 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             {
                 return result.Error.GetString();
             }
+                if (attempt > 0)
+                {
+                    CountRequest(true);
+                }
+
 
             return null;
         }

@@ -195,5 +195,48 @@ namespace NzbDrone.Core.Test.MetadataSource.Hardcover
             _requests.Should().HaveCount(1);
             ExceptionVerification.ExpectedWarns(1);
         }
+
+        [Test]
+        public void should_continue_the_daily_count_after_a_restart()
+        {
+            HardcoverProxy.ForgetDailyCount();
+
+            Mocker.GetMock<IConfigService>().SetupGet(x => x.HardcoverRequestCount)
+                .Returns(System.DateTime.UtcNow.ToString("yyyy-MM-dd") + ":1200");
+
+            GivenResponse("{\"data\":{\"search\":{\"ids\":[]}}}");
+            Subject.SearchForNewBook("project hail mary", null);
+
+            HardcoverProxy.UsedToday.Should().Be(1200 + HardcoverProxy.SaveCountEvery + 1);
+        }
+
+        [Test]
+        public void should_not_continue_the_count_of_another_day()
+        {
+            HardcoverProxy.ForgetDailyCount();
+
+            Mocker.GetMock<IConfigService>().SetupGet(x => x.HardcoverRequestCount).Returns("2020-01-01:4000");
+
+            GivenResponse("{\"data\":{\"search\":{\"ids\":[]}}}");
+            Subject.SearchForNewBook("project hail mary", null);
+
+            HardcoverProxy.UsedToday.Should().Be(1);
+        }
+
+        [Test]
+        public void should_count_repeated_requests_and_save_the_count()
+        {
+            HardcoverProxy.ResetDailyCount(HardcoverProxy.SaveCountEvery - 2);
+
+            var slowDown = new HttpHeader();
+            slowDown["Retry-After"] = "1";
+            _responses.Enqueue(new HttpResponse(null, slowDown, string.Empty, HttpStatusCode.TooManyRequests));
+            GivenResponse("{\"data\":{\"search\":{\"ids\":[]}}}");
+
+            Subject.SearchForNewBook("project hail mary", null);
+
+            HardcoverProxy.UsedToday.Should().Be(HardcoverProxy.SaveCountEvery);
+            Mocker.GetMock<IConfigService>().VerifySet(x => x.HardcoverRequestCount = System.DateTime.UtcNow.ToString("yyyy-MM-dd") + ":" + HardcoverProxy.SaveCountEvery, Times.Once());
+        }
     }
 }
