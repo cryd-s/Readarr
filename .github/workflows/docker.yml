@@ -37,6 +37,17 @@ jobs:
       - name: Build application
         run: ./build.sh --backend --frontend --packages -r linux-x64 -f net6.0
 
+      # A failing test stops the run before anything is published
+      - name: Unit tests
+        env:
+          READARR_TESTS_LOG_OUTPUT: File
+        run: |
+          mkdir -p ~/.config/Readarr
+          for name in Api Common Core Host Libraries Mono Update; do
+            dotnet test "_tests/net6.0/linux-x64/publish/Readarr.$name.Test.dll" \
+              --filter "Category!=ManualTest&Category!=WINDOWS&Category!=IntegrationTest&Category!=AutomationTest"
+          done
+
       - name: Build image
         run: |
           docker build -f docker/Dockerfile \
