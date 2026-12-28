@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using FizzWare.NBuilder;
+using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Core.Books;
@@ -16,6 +17,55 @@ namespace NzbDrone.Core.Test.Profiles.Metadata
 
     public class MetadataProfileServiceFixture : CoreTest<MetadataProfileService>
     {
+        private Author GivenAuthor(params Book[] books)
+        {
+            Mocker.GetMock<IMetadataProfileRepository>()
+                .Setup(s => s.Get(1))
+                .Returns(new MetadataProfile { Id = 1, Name = "Standard", MinPopularity = 0, SkipPartsAndSets = true, AllowedLanguages = "eng" });
+
+            Mocker.GetMock<NzbDrone.Core.MediaFiles.IMediaFileService>()
+                .Setup(s => s.GetFilesByAuthor(It.IsAny<int>()))
+                .Returns(new System.Collections.Generic.List<NzbDrone.Core.MediaFiles.BookFile>());
+
+            return new Author
+            {
+                Metadata = new AuthorMetadata { ForeignAuthorId = "OL79034A", Name = "Frank Herbert" },
+                Books = books.ToList(),
+                Series = new System.Collections.Generic.List<Series>()
+            };
+        }
+
+        private static Book GivenBook(string id, string title, params string[] editionTitles)
+        {
+            return new Book
+            {
+                ForeignBookId = id,
+                Title = title,
+                ReleaseDate = new DateTime(1965, 1, 1),
+                Editions = editionTitles.Select((x, i) => new Edition { ForeignEditionId = id + i, Title = x, Language = "eng" }).ToList()
+            };
+        }
+
+        [Test]
+        public void should_not_take_a_book_for_a_set_because_of_an_oddly_named_edition()
+        {
+            var author = GivenAuthor(GivenBook("OL1W", "Dune", "Dune", "Dune / Dune", "Dune / Dune Messiah"),
+                                     GivenBook("OL2W", "Dune Messiah", "Dune Messiah"));
+
+            Subject.FilterBooks(author, 1).Select(x => x.Title).Should().BeEquivalentTo("Dune", "Dune Messiah");
+        }
+
+        [Test]
+        public void should_skip_a_set_of_books_that_are_in_the_list()
+        {
+            var author = GivenAuthor(GivenBook("OL1W", "Dune", "Dune"),
+                                     GivenBook("OL2W", "Dune Messiah", "Dune Messiah"),
+                                     GivenBook("OL3W", "Dune / Dune Messiah", "Dune / Dune Messiah"),
+                                     GivenBook("OL4W", "The Great Dune Trilogy", "Dune / Dune Messiah"));
+
+            Subject.FilterBooks(author, 1).Select(x => x.Title).Should().BeEquivalentTo("Dune", "Dune Messiah");
+        }
+
         [Test]
         public void init_should_add_default_profiles()
         {

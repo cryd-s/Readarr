@@ -228,12 +228,16 @@ namespace NzbDrone.Core.Profiles.Metadata
                 return true;
             }
 
-            // Skip things of form Title1 / Title2 when Title1 and Title2 are already in the list
-            var bookTitles = new[] { book.Title }.Concat(book.Editions.Value.Select(x => x.Title)).ToList();
+            // Skip things of form Title1 / Title2 when Title1 and Title2 are already in the list.
+            // An edition called "Dune / Dune" or "Dune / Dune Messiah" among the editions of Dune does not
+            // make Dune a set: the parts have to be different books, and other books than this one.
+            var bookTitles = new[] { book.Title }.Concat(book.Editions.Value.Select(x => x.Title)).Where(x => x.IsNotNullOrWhiteSpace()).ToList();
             foreach (var title in bookTitles)
             {
-                var split = title.Split('/').Select(x => x.Trim()).ToList();
-                if (split.Count > 1 && split.All(x => titles.Contains(x)))
+                var split = title.Split('/').Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (split.Count > 1 &&
+                    split.All(x => titles.Contains(x)) &&
+                    !split.Contains(book.Title?.Trim(), StringComparer.OrdinalIgnoreCase))
                 {
                     return true;
                 }
