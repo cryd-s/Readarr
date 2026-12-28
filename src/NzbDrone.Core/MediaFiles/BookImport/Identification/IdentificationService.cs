@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
@@ -18,6 +20,8 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
 
     public class IdentificationService : IIdentificationService
     {
+        private const int MaxParallelIdentifications = 3;
+
         private readonly ITrackGroupingService _trackGroupingService;
         private readonly IMetadataTagService _metadataTagService;
         private readonly IAugmentingService _augmentingService;
@@ -78,11 +82,16 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
 
             var releases = GetLocalBookReleases(localTracks, config.SingleRelease);
 
+            // Identifying a release only reads (files, database, metadata source), and almost all of
+            // its time is spent waiting for the metadata source. A few releases at once make a large
+            // library scan several times faster; the source's rate limit still applies to all of them.
             var i = 0;
-            foreach (var localRelease in releases)
+            var options = new ParallelOptions { MaxDegreeOfParallelism = releases.Count > 1 ? MaxParallelIdentifications : 1 };
+
+            Parallel.ForEach(releases, options, localRelease =>
             {
-                i++;
-                _logger.ProgressInfo($"Identifying book {i}/{releases.Count}");
+                var current = Interlocked.Increment(ref i);
+                _logger.ProgressInfo($"Identifying book {current}/{releases.Count}");
                 _logger.Debug($"Identifying book files:\n{localRelease.LocalBooks.Select(x => x.Path).ConcatToString("\n")}");
 
                 try
@@ -93,7 +102,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
                 {
                     _logger.Error(e, "Error identifying release");
                 }
-            }
+            });
 
             watch.Stop();
 

@@ -3,6 +3,7 @@ using System.Net;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
+using NzbDrone.Common.Cache;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Http;
 using NzbDrone.Core.MetadataSource;
@@ -26,6 +27,8 @@ namespace NzbDrone.Core.Test.MetadataSource.OpenLibrary
             _cached = new List<HttpRequest>();
             _status = HttpStatusCode.OK;
             _content = "{\"numFound\":0,\"docs\":[]}";
+
+            Mocker.SetConstant<ICacheManager>(new CacheManager());
 
             Mocker.GetMock<IHttpClient>()
                 .Setup(x => x.Get(It.IsAny<HttpRequest>()))
@@ -72,6 +75,16 @@ namespace NzbDrone.Core.Test.MetadataSource.OpenLibrary
 
             _plain.Should().BeEmpty();
             _cached.Should().ContainSingle().Which.RateLimitKey.Should().Be("openlibrary-interactive");
+        }
+
+        [Test]
+        public void background_search_should_ask_only_once_for_the_same_words()
+        {
+            Subject.SearchForNewBook("terry pratchett", null);
+            Subject.SearchForNewBook("terry pratchett", null);
+            Subject.SearchForNewBook("neil gaiman", null);
+
+            _plain.Should().HaveCount(2);
         }
     }
 }

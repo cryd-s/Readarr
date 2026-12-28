@@ -5,6 +5,7 @@ using System.Net;
 using System.Text.Json;
 using System.Threading;
 using NLog;
+using NzbDrone.Common.Cache;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Books;
@@ -27,6 +28,7 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
 
         // Open Library asks identified clients to stay under three requests a second
         private static readonly TimeSpan RateLimit = TimeSpan.FromMilliseconds(400);
+        private static readonly TimeSpan RecentSearchLifetime = TimeSpan.FromMinutes(10);
 
         private static readonly TimeSpan ShortCache = TimeSpan.FromMinutes(30);
         private static readonly TimeSpan EditionCache = TimeSpan.FromDays(3);
@@ -34,16 +36,19 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
 
         private readonly IHttpClient _httpClient;
         private readonly ICachedHttpResponseService _cachedHttpClient;
+        private readonly ICached<string> _recentSearches;
         private readonly IMetadataDbLinker _dbLinker;
         private readonly Logger _logger;
 
         public OpenLibraryProxy(IHttpClient httpClient,
                                 ICachedHttpResponseService cachedHttpClient,
+                                ICacheManager cacheManager,
                                 IMetadataDbLinker dbLinker,
                                 Logger logger)
         {
             _httpClient = httpClient;
             _cachedHttpClient = cachedHttpClient;
+            _recentSearches = cacheManager.GetCache<string>(GetType(), "recentSearches");
             _dbLinker = dbLinker;
             _logger = logger;
         }
@@ -379,8 +384,36 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                 .AddQueryParam("page", page)
                 .AddQueryParam("limit", limit);
 
-            var result = Get<OpenLibrarySearchResource<OpenLibrarySearchDoc>>(request, useCache ? ShortCache : null) ?? new OpenLibrarySearchResource<OpenLibrarySearchDoc>();
+            OpenLibrarySearchResource<OpenLibrarySearchDoc> result;
 
+            if (useCache)
+            {
+                result = Get<OpenLibrarySearchResource<OpenLibrarySearchDoc>>(request, ShortCache);
+            }
+            else
+            {
+                // A library scan asks the same thing again and again (every book of an author ends in
+                // a search for that author). Those answers are kept in memory for a few minutes.
+                var key = request.Url.FullUri;
+                var recent = _recentSearches.Find(key);
+
+                if (recent != null)
+                {
+                    result = JsonSerializer.Deserialize<OpenLibrarySearchResource<OpenLibrarySearchDoc>>(recent);
+                }
+                else
+                {
+                    result = Get<OpenLibrarySearchResource<OpenLibrarySearchDoc>>(request, null);
+
+                    if (result != null)
+                    {
+                        _recentSearches.ClearExpired();
+                        _recentSearches.Set(key, JsonSerializer.Serialize(result), RecentSearchLifetime);
+                    }
+                }
+            }
+
+            result ??= new OpenLibrarySearchResource<OpenLibrarySearchDoc>();
             result.Docs ??= new List<OpenLibrarySearchDoc>();
 
             return result;
