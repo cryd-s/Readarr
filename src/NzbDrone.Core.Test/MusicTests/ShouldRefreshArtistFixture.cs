@@ -93,6 +93,14 @@ namespace NzbDrone.Core.Test.MusicTests
         }
 
         [Test]
+        public void should_return_true_if_author_was_never_refreshed()
+        {
+            _author.LastInfoSync = null;
+
+            Subject.ShouldRefresh(_author).Should().BeTrue();
+        }
+
+        [Test]
         public void should_return_true_if_author_last_refreshed_more_than_30_days_ago()
         {
             GivenAuthorIsEnded();

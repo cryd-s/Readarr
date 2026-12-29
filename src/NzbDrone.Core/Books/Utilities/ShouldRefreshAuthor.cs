@@ -22,6 +22,13 @@ namespace NzbDrone.Core.Books
 
         public bool ShouldRefresh(Author author)
         {
+            // An author added during a scan that did not finish (restart) has never been refreshed
+            if (author.LastInfoSync == null)
+            {
+                _logger.Trace("Author {0} has never been updated, should refresh.", author.Name);
+                return true;
+            }
+
             if (author.LastInfoSync < DateTime.UtcNow.AddDays(-30))
             {
                 _logger.Trace("Author {0} last updated more than 30 days ago, should refresh.", author.Name);

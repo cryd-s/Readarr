@@ -42,6 +42,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         public bool IncludeExisting { get; set; }
         public bool AddNewAuthors { get; set; }
         public bool KeepAllEditions { get; set; }
+
+        // Put in front of the progress messages, e.g. the part of a library scan
+        public string ProgressLabel { get; set; }
     }
 
     public class ImportDecisionMaker : IMakeImportDecision
@@ -77,7 +80,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             _logger = logger;
         }
 
-        public Tuple<List<LocalBook>, List<ImportDecision<LocalBook>>> GetLocalTracks(List<IFileInfo> musicFiles, DownloadClientItem downloadClientItem, ParsedBookInfo folderInfo, FilterFilesType filter)
+        public Tuple<List<LocalBook>, List<ImportDecision<LocalBook>>> GetLocalTracks(List<IFileInfo> musicFiles, DownloadClientItem downloadClientItem, ParsedBookInfo folderInfo, FilterFilesType filter, string progressLabel = null)
         {
             var watch = new System.Diagnostics.Stopwatch();
             watch.Start();
@@ -104,7 +107,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             var i = 1;
             foreach (var file in files)
             {
-                _logger.ProgressInfo($"Reading file {i++}/{files.Count}");
+                _logger.ProgressInfo($"{progressLabel}Reading file {i++}/{files.Count}");
 
                 var fileTrackInfo = _metadataTagService.ReadTags(file);
 
@@ -148,7 +151,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             idOverrides = idOverrides ?? new IdentificationOverrides();
             itemInfo = itemInfo ?? new ImportDecisionMakerInfo();
 
-            var trackData = GetLocalTracks(musicFiles, itemInfo.DownloadClientItem, itemInfo.ParsedBookInfo, config.Filter);
+            var trackData = GetLocalTracks(musicFiles, itemInfo.DownloadClientItem, itemInfo.ParsedBookInfo, config.Filter, config.ProgressLabel);
             var localTracks = trackData.Item1;
             var decisions = trackData.Item2;
 

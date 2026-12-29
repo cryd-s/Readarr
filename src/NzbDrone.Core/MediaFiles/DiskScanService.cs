@@ -36,6 +36,9 @@ namespace NzbDrone.Core.MediaFiles
         IDiskScanService,
         IExecute<RescanFoldersCommand>
     {
+        // Files handled and stored together during a scan; see Scan
+        public const int ScanBatchSize = 200;
+
         public static readonly Regex ExcludedSubFoldersRegex = new Regex(@"(?:\\|\/|^)(?:extras|@eadir|extrafanart|plex versions|\.[^\\/]+)(?:\\|\/)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         public static readonly Regex ExcludedFilesRegex = new Regex(@"^\._|^Thumbs\.db$|^\.DS_store$|\.partial~$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -151,28 +154,63 @@ namespace NzbDrone.Core.MediaFiles
             musicFilesStopwatch.Stop();
             _logger.Trace("Finished getting track files for:\n{0} [{1}]", folders.ConcatToString("\n"), musicFilesStopwatch.Elapsed);
 
-            var decisionsStopwatch = Stopwatch.StartNew();
-
-            var config = new ImportDecisionMakerConfig
-            {
-                Filter = filter,
-                IncludeExisting = true,
-                AddNewAuthors = addNewAuthors
-            };
-
-            var decisions = _importDecisionMaker.GetImportDecisions(mediaFileList, null, null, config);
-
-            decisionsStopwatch.Stop();
-            _logger.Debug("Import decisions complete [{0}]", decisionsStopwatch.Elapsed);
-
+            // A large library is handled in parts, and each part is stored before the next one starts.
+            // A restart then only loses the part that was running: with the filter of the scheduled
+            // scan, files that are already stored are skipped the next time.
             var importStopwatch = Stopwatch.StartNew();
-            _importApprovedTracks.Import(decisions, false);
+            var batches = GetBatches(mediaFileList, ScanBatchSize);
+            var additions = new ImportedAdditions();
+            var part = 0;
+
+            try
+            {
+                foreach (var batch in batches)
+                {
+                    part++;
+
+                    var config = new ImportDecisionMakerConfig
+                    {
+                        Filter = filter,
+                        IncludeExisting = true,
+                        AddNewAuthors = addNewAuthors,
+                        ProgressLabel = batches.Count > 1 ? $"Part {part}/{batches.Count}: " : string.Empty
+                    };
+
+                    ScanBatch(batch, config, additions);
+                }
+            }
+            finally
+            {
+                // Once for the whole scan: refreshing new authors is followed by a rescan of everything
+                // unmatched, which must not happen after every part.
+                _importApprovedTracks.RefreshAdded(additions);
+            }
+
+            var authors = _authorService.GetAuthors(authorIds);
+            foreach (var author in authors)
+            {
+                CompletedScanning(author);
+            }
+
+            importStopwatch.Stop();
+            _logger.Debug("Book import complete for:\n{0} [{1}]", folders.ConcatToString("\n"), importStopwatch.Elapsed);
+        }
+
+        private void ScanBatch(List<IFileInfo> files, ImportDecisionMakerConfig config, ImportedAdditions additions)
+        {
+            var decisions = _importDecisionMaker.GetImportDecisions(files, null, null, config);
+
+            if (!decisions.Any())
+            {
+                return;
+            }
+
+            _importApprovedTracks.Import(decisions, false, additions);
 
             // decisions may have been filtered to just new files.  Anything new and approved will have been inserted.
             // Now we need to make sure anything new but not approved gets inserted
             // Note that knownFiles will include anything imported just now
-            var knownFiles = new List<BookFile>();
-            folders.ForEach(x => knownFiles.AddRange(_mediaFileService.GetFilesWithBasePath(x)));
+            var knownFiles = _mediaFileService.GetFileWithPath(decisions.Select(x => x.Item.Path).ToList());
 
             var newFiles = decisions
                 .ExceptBy(x => x.Item.Path, knownFiles, x => x.Path, PathEqualityComparer.Instance)
@@ -220,15 +258,48 @@ namespace NzbDrone.Core.MediaFiles
             _mediaFileService.Update(updatedFiles);
 
             _logger.Debug($"Updated info for {updatedFiles.Count} known files");
+        }
 
-            var authors = _authorService.GetAuthors(authorIds);
-            foreach (var author in authors)
+        // Audio files of one folder are identified together, so a folder that holds any is never split.
+        // Every text file is a book of its own and can go into any part.
+        public static List<List<IFileInfo>> GetBatches(List<IFileInfo> files, int size)
+        {
+            var batches = new List<List<IFileInfo>>();
+            var current = new List<IFileInfo>();
+            var textExtensions = MediaFileExtensions.TextExtensions;
+
+            void Close()
             {
-                CompletedScanning(author);
+                if (current.Count >= size)
+                {
+                    batches.Add(current);
+                    current = new List<IFileInfo>();
+                }
             }
 
-            importStopwatch.Stop();
-            _logger.Debug("Book import complete for:\n{0} [{1}]", folders.ConcatToString("\n"), importStopwatch.Elapsed);
+            foreach (var folder in files.GroupBy(x => x.DirectoryName).OrderBy(x => x.Key, StringComparer.Ordinal))
+            {
+                if (folder.All(x => textExtensions.Contains(x.Extension)))
+                {
+                    foreach (var file in folder)
+                    {
+                        current.Add(file);
+                        Close();
+                    }
+                }
+                else
+                {
+                    current.AddRange(folder);
+                    Close();
+                }
+            }
+
+            if (current.Any())
+            {
+                batches.Add(current);
+            }
+
+            return batches;
         }
 
         private void CleanMediaFiles(string folder, List<string> mediaFileList)

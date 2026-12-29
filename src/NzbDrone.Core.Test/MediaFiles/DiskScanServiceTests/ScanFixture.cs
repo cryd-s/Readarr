@@ -61,6 +61,10 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
                 .Returns(new List<BookFile>());
 
             Mocker.GetMock<IMediaFileService>()
+                .Setup(v => v.GetFileWithPath(It.IsAny<List<string>>()))
+                .Returns(new List<BookFile>());
+
+            Mocker.GetMock<IMediaFileService>()
                 .Setup(v => v.FilterUnchangedFiles(It.IsAny<List<IFileInfo>>(), It.IsAny<FilterFilesType>()))
                 .Returns((List<IFileInfo> files, FilterFilesType filter) => files);
         }
@@ -123,7 +127,7 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
             }
 
             Mocker.GetMock<IMediaFileService>()
-                .Setup(x => x.GetFilesWithBasePath(_author.Path))
+                .Setup(x => x.GetFileWithPath(It.IsAny<List<string>>()))
                 .Returns(files.Select(x => new BookFile
                 {
                     Path = x,
@@ -559,6 +563,55 @@ namespace NzbDrone.Core.Test.MediaFiles.DiskScanServiceTests
                                           l[0].Quality.Equals(localTrack.Quality) &&
                                           l[0].MediaInfo.AudioFormat == localTrack.FileTrackInfo.MediaInfo.AudioFormat)),
                         Times.Once());
+        }
+
+        [Test]
+        public void should_store_a_large_scan_in_parts()
+        {
+            GivenAuthorFolder();
+
+            var files = Enumerable.Range(0, (DiskScanService.ScanBatchSize * 2) + 50)
+                .Select(i => Path.Combine(_author.Path, "Book", $"file{i:0000}.mobi"))
+                .ToList();
+
+            GivenFiles(files);
+            GivenKnownFiles(new List<string>());
+            GivenRejections();
+
+            var stored = new List<int>();
+            Mocker.GetMock<IMediaFileService>()
+                .Setup(x => x.AddMany(It.IsAny<List<BookFile>>()))
+                .Callback<List<BookFile>>(l => stored.Add(l.Count));
+
+            Subject.Scan(new List<string> { _author.Path });
+
+            stored.Should().Equal(DiskScanService.ScanBatchSize, DiskScanService.ScanBatchSize, 50);
+
+            Mocker.GetMock<IImportApprovedBooks>()
+                .Verify(v => v.Import(It.IsAny<List<ImportDecision<LocalBook>>>(), false, It.IsAny<ImportedAdditions>()), Times.Exactly(3));
+
+            Mocker.GetMock<IImportApprovedBooks>()
+                .Verify(v => v.RefreshAdded(It.IsAny<ImportedAdditions>()), Times.Once());
+
+            Mocker.GetMock<IMakeImportDecision>()
+                .Verify(v => v.GetImportDecisions(It.IsAny<List<IFileInfo>>(), It.IsAny<IdentificationOverrides>(), It.IsAny<ImportDecisionMakerInfo>(), It.Is<ImportDecisionMakerConfig>(c => c.ProgressLabel == "Part 3/3: ")), Times.Once());
+        }
+
+        [Test]
+        public void should_not_split_a_folder_with_audio_files()
+        {
+            var audio = Enumerable.Range(0, DiskScanService.ScanBatchSize + 20)
+                .Select(i => Path.Combine(_author.Path, "Audiobook", $"part{i:0000}.mp3"));
+            var text = Enumerable.Range(0, 30)
+                .Select(i => Path.Combine(_author.Path, "Ebooks", $"file{i:0000}.epub"));
+
+            var files = audio.Concat(text).ToList();
+            GivenFiles(files);
+
+            var batches = DiskScanService.GetBatches(files.Select(x => DiskProvider.GetFileInfo(x)).ToList(), DiskScanService.ScanBatchSize);
+
+            batches.Select(x => x.Count).Should().Equal(DiskScanService.ScanBatchSize + 20, 30);
+            batches[0].Should().OnlyContain(x => x.Extension == ".mp3");
         }
     }
 }

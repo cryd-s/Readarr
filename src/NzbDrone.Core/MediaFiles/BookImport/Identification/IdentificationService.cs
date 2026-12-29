@@ -91,7 +91,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
             Parallel.ForEach(releases, options, localRelease =>
             {
                 var current = Interlocked.Increment(ref i);
-                _logger.ProgressInfo($"Identifying book {current}/{releases.Count}");
+                _logger.ProgressInfo($"{config.ProgressLabel}Identifying book {current}/{releases.Count}");
                 _logger.Debug($"Identifying book files:\n{localRelease.LocalBooks.Select(x => x.Path).ConcatToString("\n")}");
 
                 try

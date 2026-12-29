@@ -28,6 +28,17 @@ namespace NzbDrone.Core.MediaFiles.BookImport
     public interface IImportApprovedBooks
     {
         List<ImportResult> Import(List<ImportDecision<LocalBook>> decisions, bool replaceExisting, DownloadClientItem downloadClientItem = null, ImportMode importMode = ImportMode.Auto);
+
+        // Imports without asking for the metadata of added authors and books; the caller collects them
+        // over several calls and hands them to RefreshAdded once.
+        List<ImportResult> Import(List<ImportDecision<LocalBook>> decisions, bool replaceExisting, ImportedAdditions additions);
+        void RefreshAdded(ImportedAdditions additions);
+    }
+
+    public class ImportedAdditions
+    {
+        public List<int> AuthorIds { get; } = new List<int>();
+        public List<int> BookIds { get; } = new List<int>();
     }
 
     public class ImportApprovedBooks : IImportApprovedBooks
@@ -84,6 +95,35 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         }
 
         public List<ImportResult> Import(List<ImportDecision<LocalBook>> decisions, bool replaceExisting, DownloadClientItem downloadClientItem = null, ImportMode importMode = ImportMode.Auto)
+        {
+            var additions = new ImportedAdditions();
+            var importResults = Import(decisions, replaceExisting, downloadClientItem, importMode, additions);
+
+            RefreshAdded(additions);
+
+            return importResults;
+        }
+
+        public List<ImportResult> Import(List<ImportDecision<LocalBook>> decisions, bool replaceExisting, ImportedAdditions additions)
+        {
+            return Import(decisions, replaceExisting, null, ImportMode.Auto, additions);
+        }
+
+        public void RefreshAdded(ImportedAdditions additions)
+        {
+            if (additions.AuthorIds.Any())
+            {
+                _commandQueueManager.Push(new BulkRefreshAuthorCommand(additions.AuthorIds.ToList(), true));
+            }
+
+            if (additions.BookIds.Any())
+            {
+                _logger.Debug("Refreshing info for {0} new books", additions.BookIds.Count);
+                _commandQueueManager.Push(new BulkRefreshBookCommand(additions.BookIds.ToList()));
+            }
+        }
+
+        private List<ImportResult> Import(List<ImportDecision<LocalBook>> decisions, bool replaceExisting, DownloadClientItem downloadClientItem, ImportMode importMode, ImportedAdditions additions)
         {
             var importResults = new List<ImportResult>();
             var allImportedTrackFiles = new List<BookFile>();
@@ -343,20 +383,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             importResults.AddRange(decisions.Where(c => !c.Approved)
                                             .Select(d => new ImportResult(d, d.Rejections.Select(r => r.Reason).ToArray())));
 
-            // Refresh any authors we added
-            if (addedAuthors.Any())
-            {
-                _commandQueueManager.Push(new BulkRefreshAuthorCommand(addedAuthors.Select(x => x.Id).ToList(), true));
-            }
-
+            // Authors we added need their metadata; a new book only when its author is not refreshed anyway
             var addedAuthorMetadataIds = addedAuthors.Select(x => x.AuthorMetadataId).ToHashSet();
-            var booksToRefresh = addedBooks.Where(x => !addedAuthorMetadataIds.Contains(x.AuthorMetadataId)).ToList();
 
-            if (booksToRefresh.Any())
-            {
-                _logger.Debug("Refreshing info for {0} new books", booksToRefresh.Count);
-                _commandQueueManager.Push(new BulkRefreshBookCommand(booksToRefresh.Select(x => x.Id).ToList()));
-            }
+            additions.AuthorIds.AddRange(addedAuthors.Select(x => x.Id));
+            additions.BookIds.AddRange(addedBooks.Where(x => !addedAuthorMetadataIds.Contains(x.AuthorMetadataId)).Select(x => x.Id));
 
             return importResults;
         }
