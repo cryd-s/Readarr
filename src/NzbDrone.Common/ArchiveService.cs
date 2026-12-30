@@ -85,7 +85,14 @@ namespace NzbDrone.Common
                     var zipStream = zipFile.GetInputStream(zipEntry);
 
                     // Manipulate the output filename here as desired.
-                    var fullZipToPath = Path.Combine(destination, entryFileName);
+                    var fullZipToPath = Path.GetFullPath(Path.Combine(destination, entryFileName));
+
+                    // An entry named "../../x" must not be written outside the destination
+                    if (!IsInside(destination, fullZipToPath))
+                    {
+                        throw new IOException(string.Format("Archive {0} contains the entry '{1}', which points outside the destination.", compressedFile, entryFileName));
+                    }
+
                     var directoryName = Path.GetDirectoryName(fullZipToPath);
                     if (directoryName.Length > 0)
                     {
@@ -103,13 +110,21 @@ namespace NzbDrone.Common
             }
         }
 
+        private static bool IsInside(string folder, string path)
+        {
+            var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+            return path.StartsWith(root, StringComparison.Ordinal);
+        }
+
         private void ExtractTgz(string compressedFile, string destination)
         {
             Stream inStream = File.OpenRead(compressedFile);
             Stream gzipStream = new GZipInputStream(inStream);
 
+            // The second argument makes SharpZipLib refuse entries that point outside the destination
             var tarArchive = TarArchive.CreateInputTarArchive(gzipStream, null);
-            tarArchive.ExtractContents(destination);
+            tarArchive.ExtractContents(destination, false);
             tarArchive.Close();
 
             gzipStream.Close();

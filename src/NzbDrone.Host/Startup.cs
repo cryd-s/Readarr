@@ -59,8 +59,17 @@ namespace NzbDrone.Host
             services.Configure<ForwardedHeadersOptions>(options =>
             {
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-                options.KnownIPNetworks.Clear();
+
+                // The address a client claims in X-Forwarded-For is only believed when the request comes from a
+                // reverse proxy on the local network. Believing it from anybody lets a client from the internet
+                // call itself 192.168.x.x and skip the login where it is disabled for local addresses.
                 options.KnownProxies.Clear();
+                options.KnownIPNetworks.Clear();
+
+                foreach (var network in new[] { "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "::1/128", "fc00::/7", "fe80::/10" })
+                {
+                    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+                }
             });
 
             services.AddRouting(options => options.LowercaseUrls = true);

@@ -225,6 +225,13 @@ namespace NzbDrone.Core.Organizer
                 }
             }
 
+            // A name of nothing but dots and spaces leaves no folder name; the author's folder would then be
+            // the root folder itself, and deleting the author with its files would empty the whole library.
+            if (components.Empty())
+            {
+                components.Add($"Unknown Author {CleanFolderName(author.ForeignAuthorId ?? string.Empty)}".Trim());
+            }
+
             return Path.Combine(components.ToArray());
         }
 

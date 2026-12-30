@@ -894,6 +894,7 @@
     "ReplaceWithDash": "Mit Bindestrich ersetzen",
     "ReplaceWithSpaceDash": "Mit Leerzeichen Bindestrich ersetzen",
     "ReplaceWithSpaceDashSpace": "Mit Leerzeichen Bindestrich Leerzeichen ersetzen",
+    "AuthenticationDisabledHealthCheckMessage": "Es ist kein Login eingerichtet: Wer diese Adresse erreicht, bekommt den API-Schlüssel und damit die volle Kontrolle. Unter Einstellungen > Allgemein > Sicherheit Benutzername und Passwort festlegen.",
     "ApiKeyValidationHealthCheckMessage": "Bitte den API Schlüssel korrigieren, dieser muss mindestens {0} Zeichen lang sein. Die Änderung kann über die Einstellungen oder die Konfigurationsdatei erfolgen",
     "ThereWasAnErrorLoadingThisItem": "Beim Laden des Eintrags ist ein Fehler aufgetreten",
     "ThereWasAnErrorLoadingThisPage": "Beim Laden der Seite ist ein Fehler aufgetreten",

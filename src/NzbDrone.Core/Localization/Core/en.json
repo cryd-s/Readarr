@@ -37,6 +37,7 @@
   "AnalyticsEnabledHelpTextWarning": "Requires restart to take effect",
   "AnyEditionOkHelpText": "Readarr will automatically switch to the edition best matching downloaded files",
   "ApiKey": "API Key",
+  "AuthenticationDisabledHealthCheckMessage": "No login is set up: anyone who can reach this address gets the API key and with it full control. Set a username and password under Settings > General > Security.",
   "ApiKeyValidationHealthCheckMessage": "Please update your API key to be at least {0} characters long. You can do this via settings or the config file",
   "AppDataDirectory": "AppData Directory",
   "AppDataLocationHealthCheckMessage": "Updating will not be possible to prevent deleting AppData on Update",

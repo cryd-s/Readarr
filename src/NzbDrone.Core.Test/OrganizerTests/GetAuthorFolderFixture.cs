@@ -35,5 +35,23 @@ namespace NzbDrone.Core.Test.OrganizerTests
 
             Subject.GetAuthorFolder(author).Should().Be(expected);
         }
+
+        // Author names come from the metadata source, where anybody can edit them
+        [TestCase("../../../etc/cron.d")]
+        [TestCase("..")]
+        [TestCase("..\\..\\Windows")]
+        [TestCase("/etc/passwd")]
+        [TestCase("a/../../b")]
+        [TestCase("....//....//etc")]
+        public void should_not_leave_the_root_folder(string authorName)
+        {
+            var author = new Author { Name = authorName, ForeignAuthorId = "OL1A" };
+
+            var folder = Subject.GetAuthorFolder(author);
+
+            folder.Should().NotContain("/").And.NotContain("\\");
+            folder.Should().NotBe("..").And.NotBe(".");
+            folder.Should().NotBeEmpty();
+        }
     }
 }
