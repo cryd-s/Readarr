@@ -26,6 +26,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
         public Author Author { get; set; }
         public Book Book { get; set; }
         public Edition Edition { get; set; }
+
+        // The edition is known for certain, so the files are not compared with it
+        public bool Exact { get; set; }
     }
 
     public class ImportDecisionMakerInfo

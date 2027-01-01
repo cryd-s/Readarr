@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NLog;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.History;
@@ -37,7 +38,10 @@ namespace NzbDrone.Core.DecisionEngine.Specifications.RssSync
 
         public virtual Decision IsSatisfiedBy(RemoteBook subject, SearchCriteriaBase searchCriteria)
         {
-            if (searchCriteria != null)
+            // The regular search for new issues of a magazine must not grab again what it grabbed a few hours ago
+            var magazineSearch = searchCriteria != null && !searchCriteria.UserInvokedSearch && subject.Author.IsMagazine();
+
+            if (searchCriteria != null && !magazineSearch)
             {
                 _logger.Debug("Skipping history check during search");
                 return Decision.Accept();

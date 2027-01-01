@@ -5,6 +5,8 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Common.Serializer;
+using NzbDrone.Core.Books;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.DecisionEngine.Specifications;
 using NzbDrone.Core.Download.Aggregation;
@@ -27,18 +29,21 @@ namespace NzbDrone.Core.DecisionEngine
         private readonly ICustomFormatCalculationService _formatCalculator;
         private readonly IParsingService _parsingService;
         private readonly IRemoteBookAggregationService _aggregationService;
+        private readonly IMagazineService _magazineService;
         private readonly Logger _logger;
 
         public DownloadDecisionMaker(IEnumerable<IDecisionEngineSpecification> specifications,
             IParsingService parsingService,
             ICustomFormatCalculationService formatService,
             IRemoteBookAggregationService aggregationService,
+            IMagazineService magazineService,
             Logger logger)
         {
             _specifications = specifications;
             _parsingService = parsingService;
             _formatCalculator = formatService;
             _aggregationService = aggregationService;
+            _magazineService = magazineService;
             _logger = logger;
         }
 
@@ -73,124 +78,130 @@ namespace NzbDrone.Core.DecisionEngine
 
                 try
                 {
-                    var parsedBookInfo = Parser.Parser.ParseBookTitle(report.Title);
+                    // A release that is an issue of a magazine in the library needs no parsing: the magazine says what it is
+                    decision = GetMagazineDecision(report, searchCriteria);
 
-                    if (parsedBookInfo == null)
+                    if (decision == null)
                     {
-                        if (searchCriteria != null)
+                        var parsedBookInfo = Parser.Parser.ParseBookTitle(report.Title);
+
+                        if (parsedBookInfo == null)
                         {
-                            parsedBookInfo = Parser.Parser.ParseBookTitleWithSearchCriteria(report.Title,
-                                                                                              searchCriteria.Author,
-                                                                                              searchCriteria.Books);
-                        }
-                        else
-                        {
-                            // try parsing fuzzy
-                            parsedBookInfo = _parsingService.ParseBookTitleFuzzy(report.Title);
-                        }
-                    }
-
-                    if (parsedBookInfo != null && !parsedBookInfo.AuthorName.IsNullOrWhiteSpace())
-                    {
-                        var remoteBook = _parsingService.Map(parsedBookInfo, searchCriteria);
-                        remoteBook.Release = report;
-
-                        _aggregationService.Augment(remoteBook);
-
-                        // try parsing again using the search criteria, in case it parsed but parsed incorrectly
-                        if ((remoteBook.Author == null || remoteBook.Books.Empty()) && searchCriteria != null)
-                        {
-                            _logger.Debug("Author/Book null for {0}, reparsing with search criteria", report.Title);
-                            var parsedBookInfoWithCriteria = Parser.Parser.ParseBookTitleWithSearchCriteria(report.Title,
-                                                                                                                searchCriteria.Author,
-                                                                                                                searchCriteria.Books);
-
-                            if (parsedBookInfoWithCriteria != null && parsedBookInfoWithCriteria.AuthorName.IsNotNullOrWhiteSpace())
-                            {
-                                remoteBook = _parsingService.Map(parsedBookInfoWithCriteria, searchCriteria);
-                            }
-                        }
-
-                        remoteBook.Release = report;
-
-                        // parse quality again with title and category if unknown
-                        if (remoteBook.ParsedBookInfo.Quality.Quality == Quality.Unknown)
-                        {
-                            remoteBook.ParsedBookInfo.Quality = QualityParser.ParseQuality(report.Title, null, report.Categories);
-                        }
-
-                        if (remoteBook.Author == null)
-                        {
-                            decision = new DownloadDecision(remoteBook, new Rejection("Unknown Author"));
-
-                            // shove in the searched author in case of forced download in interactive search
                             if (searchCriteria != null)
                             {
-                                remoteBook.Author = searchCriteria.Author;
-                                remoteBook.Books = searchCriteria.Books;
+                                parsedBookInfo = Parser.Parser.ParseBookTitleWithSearchCriteria(report.Title,
+                                                                                                  searchCriteria.Author,
+                                                                                                  searchCriteria.Books);
                             }
-                        }
-                        else if (remoteBook.Books.Empty())
-                        {
-                            decision = new DownloadDecision(remoteBook, new Rejection("Unable to parse books from release name"));
-                            if (searchCriteria != null)
+                            else
                             {
-                                remoteBook.Books = searchCriteria.Books;
+                                // try parsing fuzzy
+                                parsedBookInfo = _parsingService.ParseBookTitleFuzzy(report.Title);
                             }
                         }
-                        else
+
+                        if (parsedBookInfo != null && !parsedBookInfo.AuthorName.IsNullOrWhiteSpace())
                         {
+                            var remoteBook = _parsingService.Map(parsedBookInfo, searchCriteria);
+                            remoteBook.Release = report;
+
                             _aggregationService.Augment(remoteBook);
 
-                            remoteBook.CustomFormats = _formatCalculator.ParseCustomFormat(remoteBook, remoteBook.Release.Size);
-                            remoteBook.CustomFormatScore = remoteBook?.Author?.QualityProfile?.Value.CalculateCustomFormatScore(remoteBook.CustomFormats) ?? 0;
-
-                            remoteBook.DownloadAllowed = remoteBook.Books.Any();
-                            decision = GetDecisionForReport(remoteBook, searchCriteria);
-                        }
-                    }
-
-                    if (searchCriteria != null)
-                    {
-                        if (parsedBookInfo == null)
-                        {
-                            parsedBookInfo = new ParsedBookInfo
+                            // try parsing again using the search criteria, in case it parsed but parsed incorrectly
+                            if ((remoteBook.Author == null || remoteBook.Books.Empty()) && searchCriteria != null)
                             {
-                                Quality = QualityParser.ParseQuality(report.Title, null, report.Categories)
-                            };
+                                _logger.Debug("Author/Book null for {0}, reparsing with search criteria", report.Title);
+                                var parsedBookInfoWithCriteria = Parser.Parser.ParseBookTitleWithSearchCriteria(report.Title,
+                                                                                                                    searchCriteria.Author,
+                                                                                                                    searchCriteria.Books);
+
+                                if (parsedBookInfoWithCriteria != null && parsedBookInfoWithCriteria.AuthorName.IsNotNullOrWhiteSpace())
+                                {
+                                    remoteBook = _parsingService.Map(parsedBookInfoWithCriteria, searchCriteria);
+                                }
+                            }
+
+                            remoteBook.Release = report;
+
+                            // parse quality again with title and category if unknown
+                            if (remoteBook.ParsedBookInfo.Quality.Quality == Quality.Unknown)
+                            {
+                                remoteBook.ParsedBookInfo.Quality = QualityParser.ParseQuality(report.Title, null, report.Categories);
+                            }
+
+                            if (remoteBook.Author == null)
+                            {
+                                decision = new DownloadDecision(remoteBook, new Rejection("Unknown Author"));
+
+                                // shove in the searched author in case of forced download in interactive search
+                                if (searchCriteria != null)
+                                {
+                                    remoteBook.Author = searchCriteria.Author;
+                                    remoteBook.Books = searchCriteria.Books;
+                                }
+                            }
+                            else if (remoteBook.Books.Empty())
+                            {
+                                decision = new DownloadDecision(remoteBook, new Rejection("Unable to parse books from release name"));
+                                if (searchCriteria != null)
+                                {
+                                    remoteBook.Books = searchCriteria.Books;
+                                }
+                            }
+                            else
+                            {
+                                _aggregationService.Augment(remoteBook);
+
+                                remoteBook.CustomFormats = _formatCalculator.ParseCustomFormat(remoteBook, remoteBook.Release.Size);
+                                remoteBook.CustomFormatScore = remoteBook?.Author?.QualityProfile?.Value.CalculateCustomFormatScore(remoteBook.CustomFormats) ?? 0;
+
+                                remoteBook.DownloadAllowed = remoteBook.Books.Any();
+                                decision = GetDecisionForReport(remoteBook, searchCriteria);
+                            }
                         }
 
-                        if (parsedBookInfo.AuthorName.IsNullOrWhiteSpace())
+                        if (searchCriteria != null)
                         {
-                            var remoteBook = new RemoteBook
+                            if (parsedBookInfo == null)
                             {
-                                Release = report,
-                                ParsedBookInfo = parsedBookInfo
-                            };
+                                parsedBookInfo = new ParsedBookInfo
+                                {
+                                    Quality = QualityParser.ParseQuality(report.Title, null, report.Categories)
+                                };
+                            }
 
-                            decision = new DownloadDecision(remoteBook, new Rejection("Unable to parse release"));
+                            if (parsedBookInfo.AuthorName.IsNullOrWhiteSpace())
+                            {
+                                var remoteBook = new RemoteBook
+                                {
+                                    Release = report,
+                                    ParsedBookInfo = parsedBookInfo
+                                };
+
+                                decision = new DownloadDecision(remoteBook, new Rejection("Unable to parse release"));
+                            }
                         }
-                    }
 
-                    if (searchCriteria != null)
-                    {
-                        if (parsedBookInfo == null)
+                        if (searchCriteria != null)
                         {
-                            parsedBookInfo = new ParsedBookInfo
+                            if (parsedBookInfo == null)
                             {
-                                Quality = QualityParser.ParseQuality(report.Title, null, report.Categories)
-                            };
-                        }
+                                parsedBookInfo = new ParsedBookInfo
+                                {
+                                    Quality = QualityParser.ParseQuality(report.Title, null, report.Categories)
+                                };
+                            }
 
-                        if (parsedBookInfo.AuthorName.IsNullOrWhiteSpace())
-                        {
-                            var remoteBook = new RemoteBook
+                            if (parsedBookInfo.AuthorName.IsNullOrWhiteSpace())
                             {
-                                Release = report,
-                                ParsedBookInfo = parsedBookInfo
-                            };
+                                var remoteBook = new RemoteBook
+                                {
+                                    Release = report,
+                                    ParsedBookInfo = parsedBookInfo
+                                };
 
-                            decision = new DownloadDecision(remoteBook, new Rejection("Unable to parse release"));
+                                decision = new DownloadDecision(remoteBook, new Rejection("Unable to parse release"));
+                            }
                         }
                     }
                 }
@@ -238,6 +249,52 @@ namespace NzbDrone.Core.DecisionEngine
                     yield return decision;
                 }
             }
+        }
+
+        private DownloadDecision GetMagazineDecision(ReleaseInfo report, SearchCriteriaBase searchCriteria)
+        {
+            var remoteBook = _magazineService.Map(report);
+
+            if (remoteBook == null)
+            {
+                if (searchCriteria != null && searchCriteria.Author.IsMagazine())
+                {
+                    // A search for a magazine also finds collections and other titles that start alike
+                    return new DownloadDecision(
+                        new RemoteBook
+                        {
+                            Release = report,
+                            Author = searchCriteria.Author,
+                            Books = new List<Book>(),
+                            ParsedBookInfo = new ParsedBookInfo
+                            {
+                                AuthorName = searchCriteria.Author.Name,
+                                Quality = QualityParser.ParseQuality(report.Title, null, report.Categories)
+                            }
+                        },
+                        new Rejection("Not a single issue of this magazine"));
+                }
+
+                return null;
+            }
+
+            // A search for the whole magazine was started before this issue was known, so it could not ask for it.
+            // A search for one issue stays a search for that issue.
+            if (searchCriteria is AuthorSearchCriteria && searchCriteria.Author.Id == remoteBook.Author.Id)
+            {
+                foreach (var book in remoteBook.Books.Where(x => x.Monitored && searchCriteria.Books.All(b => b.Id != x.Id)))
+                {
+                    searchCriteria.Books.Add(book);
+                }
+            }
+
+            _aggregationService.Augment(remoteBook);
+
+            remoteBook.CustomFormats = _formatCalculator.ParseCustomFormat(remoteBook, remoteBook.Release.Size);
+            remoteBook.CustomFormatScore = remoteBook.Author.QualityProfile?.Value.CalculateCustomFormatScore(remoteBook.CustomFormats) ?? 0;
+            remoteBook.DownloadAllowed = true;
+
+            return GetDecisionForReport(remoteBook, searchCriteria);
         }
 
         private DownloadDecision GetDecisionForReport(RemoteBook remoteBook, SearchCriteriaBase searchCriteria = null)

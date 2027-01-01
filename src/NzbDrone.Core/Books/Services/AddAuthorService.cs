@@ -7,10 +7,13 @@ using FluentValidation.Results;
 using NLog;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Extensions;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Organizer;
 using NzbDrone.Core.Parser;
+using NzbDrone.Core.Profiles.Qualities;
+using NzbDrone.Core.Qualities;
 
 namespace NzbDrone.Core.Books
 {
@@ -27,6 +30,7 @@ namespace NzbDrone.Core.Books
         private readonly IProvideAuthorInfo _authorInfo;
         private readonly IBuildFileNames _fileNameBuilder;
         private readonly IAddAuthorValidator _addAuthorValidator;
+        private readonly IQualityProfileService _qualityProfileService;
         private readonly Logger _logger;
 
         public AddAuthorService(IAuthorService authorService,
@@ -34,6 +38,7 @@ namespace NzbDrone.Core.Books
                                 IProvideAuthorInfo authorInfo,
                                 IBuildFileNames fileNameBuilder,
                                 IAddAuthorValidator addAuthorValidator,
+                                IQualityProfileService qualityProfileService,
                                 Logger logger)
         {
             _authorService = authorService;
@@ -41,6 +46,7 @@ namespace NzbDrone.Core.Books
             _authorInfo = authorInfo;
             _fileNameBuilder = fileNameBuilder;
             _addAuthorValidator = addAuthorValidator;
+            _qualityProfileService = qualityProfileService;
             _logger = logger;
         }
 
@@ -93,6 +99,18 @@ namespace NzbDrone.Core.Books
         {
             Author author;
 
+            if (Magazine.IsMagazineId(newAuthor.Metadata.Value.ForeignAuthorId))
+            {
+                // No metadata source knows magazines, the name is all there is
+                author = Magazine.NewAuthor(newAuthor.Metadata.Value.Name);
+                author.ApplyChanges(newAuthor);
+                author.Books = new List<Book>();
+                author.QualityProfileId = GetMagazineProfileId(author.QualityProfileId);
+                author.QualityProfile = _qualityProfileService.Get(author.QualityProfileId);
+
+                return author;
+            }
+
             try
             {
                 author = _authorInfo.GetAuthorSummary(newAuthor.Metadata.Value.ForeignAuthorId);
@@ -110,6 +128,30 @@ namespace NzbDrone.Core.Books
             author.ApplyChanges(newAuthor);
 
             return author;
+        }
+
+        // Magazines come as PDF, which the profiles for books usually leave out
+        private int GetMagazineProfileId(int chosenProfileId)
+        {
+            if (_qualityProfileService.Exists(chosenProfileId) && AllowsPdf(_qualityProfileService.Get(chosenProfileId)))
+            {
+                return chosenProfileId;
+            }
+
+            var profile = _qualityProfileService.All().FirstOrDefault(x => x.Name == Magazine.Disambiguation && AllowsPdf(x));
+
+            if (profile == null)
+            {
+                _logger.Info("The chosen quality profile does not allow PDF, adding the profile '{0}' for magazines", Magazine.Disambiguation);
+                profile = _qualityProfileService.Add(_qualityProfileService.GetDefaultProfile(Magazine.Disambiguation, Quality.PDF, Quality.PDF, Quality.EPUB));
+            }
+
+            return profile.Id;
+        }
+
+        private static bool AllowsPdf(QualityProfile profile)
+        {
+            return profile.Items.Any(x => x.Allowed && x.GetQualities().Contains(Quality.PDF));
         }
 
         private Author SetPropertiesAndValidate(Author newAuthor)

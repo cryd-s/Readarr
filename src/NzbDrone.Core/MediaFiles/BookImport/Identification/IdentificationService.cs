@@ -137,6 +137,19 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var usedRemote = false;
 
+            if (idOverrides?.Exact == true && idOverrides.Edition != null)
+            {
+                // Issues of a magazine carry no tags that could be compared. What they are is known from the download.
+                _logger.Debug("Edition {0} is certain, skipping the comparison", idOverrides.Edition);
+
+                localBookRelease.Edition = idOverrides.Edition;
+                localBookRelease.Distance = new Distance();
+                localBookRelease.ExistingTracks = new List<LocalBook>();
+                localBookRelease.PopulateMatch(config.KeepAllEditions);
+
+                return;
+            }
+
             IEnumerable<CandidateEdition> candidateReleases = _candidateService.GetDbCandidatesFromTags(localBookRelease, idOverrides, config.IncludeExisting);
 
             // convert all the TrackFiles that represent extra files to List<LocalTrack>

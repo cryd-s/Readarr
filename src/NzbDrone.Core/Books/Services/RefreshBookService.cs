@@ -6,6 +6,7 @@ using NLog;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Books.Commands;
 using NzbDrone.Core.Books.Events;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.History;
 using NzbDrone.Core.MediaCover;
@@ -356,6 +357,12 @@ namespace NzbDrone.Core.Books
 
         public bool RefreshBookInfo(Book book)
         {
+            if (Magazine.IsMagazineId(book.ForeignBookId))
+            {
+                // An issue of a magazine has no metadata to fetch
+                return false;
+            }
+
             var data = GetSkyhookData(book);
 
             return RefreshBookInfo(book, data.Books, data, false);

@@ -7,6 +7,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Books.Commands;
 using NzbDrone.Core.Books.Events;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.History;
@@ -345,6 +346,12 @@ namespace NzbDrone.Core.Books
 
             foreach (var author in authors)
             {
+                if (author.IsMagazine())
+                {
+                    // Magazines have no metadata to fetch, their issues come from the indexers
+                    continue;
+                }
+
                 try
                 {
                     var data = GetSkyhookData(author.ForeignAuthorId);
@@ -388,6 +395,11 @@ namespace NzbDrone.Core.Books
 
                 foreach (var author in authors)
                 {
+                    if (author.IsMagazine())
+                    {
+                        continue;
+                    }
+
                     var manualTrigger = message.Trigger == CommandTrigger.Manual;
 
                     if ((updatedGoodreadsAuthors == null && _checkIfAuthorShouldBeRefreshed.ShouldRefresh(author)) ||

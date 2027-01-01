@@ -11,6 +11,7 @@ using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Calibre;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser;
@@ -82,6 +83,12 @@ namespace NzbDrone.Core.Organizer
 
             if (!namingConfig.RenameBooks)
             {
+                if (author.IsMagazine() && edition?.Title.IsNotNullOrWhiteSpace() == true)
+                {
+                    // All issues of a magazine share one folder and often arrive under the same file name
+                    return CleanFileName(edition.Title, namingConfig);
+                }
+
                 return GetOriginalFileName(bookFile);
             }
 

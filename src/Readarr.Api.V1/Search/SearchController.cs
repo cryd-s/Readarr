@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.AspNetCore.Mvc;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Organizer;
@@ -31,6 +32,13 @@ namespace Readarr.Api.V1.Search
             using (MetadataRequestContext.Interactive())
             {
                 var searchResults = _searchProxy.SearchForNewEntity(term);
+
+                // No metadata source lists magazines, so the search term itself is offered as one
+                if (!MetadataSearchQuery.Parse(term).IsIdLookup && Magazine.Words(term).Any())
+                {
+                    searchResults.Add(Magazine.NewAuthor(term));
+                }
+
                 return MapToResource(searchResults).ToList();
             }
         }

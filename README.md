@@ -9,6 +9,7 @@ What this fork changes:
 - **Import lists follow the metadata source.** Items from Goodreads lists are looked up in the configured source instead of being added with Goodreads ids. There is also an import list for the reading statuses and lists of a Hardcover account.
 - **Language aware.** Searches prefer editions in the language of the library, and releases marked with another language than the wanted edition are rejected (Settings > Indexers > Options).
 - **A handful of fixes** that were waiting upstream: multi-format releases, `{{` and `}}` in naming formats, `.opus` audio files, large author images in the add dialog, filenames limited to 255 characters.
+- **Magazines.** Search for the name under Add New and pick the entry marked "Magazine". New issues are then looked for on the indexers every six hours and downloaded as they appear, each as its own entry ("Men's Health UK 2027-01"). Issues from the year before the magazine was added are listed without being downloaded; they can be fetched with the search of the single issue.
 - **Calibre-Web Automated** as a connection.
 - **No error reports are sent** to the Servarr team's servers.
 
@@ -16,6 +17,7 @@ Known limits:
 
 - Authors that are not moved keep their Goodreads ids and keep using the old server, which only answers for what it has cached.
 - When moving, a book the new source does not list, or that the metadata profile filters out, is not carried over. The preview names these books. Those with files stay in the library as they are.
+- Magazines are found by the names of the releases, which no metadata source checks. Every regional edition an indexer offers under the name counts as its own issue ("Men's Health UK", "Men's Health USA"). To get one of them only, add the magazine under the longer name ("Men's Health UK") or use a release profile with required words. Newznab and Torznab indexers are searched in category 7010 as well; the RSS feed only brings magazines when that category is selected on the indexer.
 - The Hardcover source and the Hardcover import list are new and have seen little real-world use. Please report problems.
 
 ## Docker

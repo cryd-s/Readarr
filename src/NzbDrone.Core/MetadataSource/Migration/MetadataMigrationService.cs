@@ -8,6 +8,7 @@ using NzbDrone.Core.Backup;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Calibre;
 using NzbDrone.Core.Books.Commands;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Messaging.Commands;
@@ -243,7 +244,7 @@ namespace NzbDrone.Core.MetadataSource.Migration
         private List<Author> GetGoodreadsAuthors()
         {
             return _authorService.GetAllAuthors()
-                .Where(x => ForeignIds.GetProvider(x.ForeignAuthorId) == MetadataProviderType.Goodreads)
+                .Where(x => !x.IsMagazine() && ForeignIds.GetProvider(x.ForeignAuthorId) == MetadataProviderType.Goodreads)
                 .OrderBy(x => x.Name)
                 .ToList();
         }

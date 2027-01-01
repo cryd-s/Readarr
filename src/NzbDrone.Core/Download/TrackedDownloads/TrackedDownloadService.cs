@@ -7,6 +7,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Serializer;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Events;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.Download.History;
 using NzbDrone.Core.History;
@@ -35,6 +36,7 @@ namespace NzbDrone.Core.Download.TrackedDownloads
         private readonly IEventAggregator _eventAggregator;
         private readonly IDownloadHistoryService _downloadHistoryService;
         private readonly ICustomFormatCalculationService _formatCalculator;
+        private readonly IMagazineService _magazineService;
         private readonly Logger _logger;
         private readonly ICached<TrackedDownload> _cache;
 
@@ -44,12 +46,14 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                                       IEventAggregator eventAggregator,
                                       IDownloadHistoryService downloadHistoryService,
                                       ICustomFormatCalculationService formatCalculator,
+                                      IMagazineService magazineService,
                                       Logger logger)
         {
             _parsingService = parsingService;
             _historyService = historyService;
             _cache = cacheManager.GetCache<TrackedDownload>(GetType());
             _formatCalculator = formatCalculator;
+            _magazineService = magazineService;
             _eventAggregator = eventAggregator;
             _downloadHistoryService = downloadHistoryService;
             _cache = cacheManager.GetCache<TrackedDownload>(GetType());
@@ -133,7 +137,16 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                     .OrderByDescending(h => h.Date)
                     .ToList();
 
-                if (parsedBookInfo != null)
+                // An issue of a magazine is known by the name of the download, the parser for books cannot read it
+                var magazineBook = _magazineService.Map(new ReleaseInfo { Title = trackedDownload.DownloadItem.Title });
+
+                if (magazineBook != null)
+                {
+                    magazineBook.Release = null;
+                    trackedDownload.RemoteBook = magazineBook;
+                    parsedBookInfo = magazineBook.ParsedBookInfo;
+                }
+                else if (parsedBookInfo != null)
                 {
                     trackedDownload.RemoteBook = _parsingService.Map(parsedBookInfo);
                 }
@@ -168,6 +181,18 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                         var historyBooks = new List<Book> { firstHistoryItem.Book };
 
                         parsedBookInfo = Parser.Parser.ParseBookTitle(firstHistoryItem.SourceTitle);
+
+                        if (parsedBookInfo == null && historyAuthor.IsMagazine())
+                        {
+                            // The download has another name than the release: what was grabbed says which issue it is
+                            parsedBookInfo = new ParsedBookInfo
+                            {
+                                AuthorName = historyAuthor.Name,
+                                BookTitle = firstHistoryItem.Book?.Title,
+                                Quality = firstHistoryItem.Quality,
+                                ReleaseTitle = firstHistoryItem.SourceTitle
+                            };
+                        }
 
                         if (parsedBookInfo != null)
                         {

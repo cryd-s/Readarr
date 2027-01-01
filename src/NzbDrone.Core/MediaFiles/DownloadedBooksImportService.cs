@@ -7,6 +7,7 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.MediaFiles.BookImport;
@@ -34,6 +35,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IImportApprovedBooks _importApprovedTracks;
         private readonly IEventAggregator _eventAggregator;
         private readonly IRuntimeInfo _runtimeInfo;
+        private readonly IMagazineService _magazineService;
         private readonly Logger _logger;
 
         public DownloadedBooksImportService(IDiskProvider diskProvider,
@@ -44,6 +46,7 @@ namespace NzbDrone.Core.MediaFiles
                                              IImportApprovedBooks importApprovedTracks,
                                              IEventAggregator eventAggregator,
                                              IRuntimeInfo runtimeInfo,
+                                             IMagazineService magazineService,
                                              Logger logger)
         {
             _diskProvider = diskProvider;
@@ -54,6 +57,7 @@ namespace NzbDrone.Core.MediaFiles
             _importApprovedTracks = importApprovedTracks;
             _eventAggregator = eventAggregator;
             _runtimeInfo = runtimeInfo;
+            _magazineService = magazineService;
             _logger = logger;
         }
 
@@ -153,6 +157,20 @@ namespace NzbDrone.Core.MediaFiles
             }
         }
 
+        private void ApplyMagazineIssue(IdentificationOverrides idOverrides, string releaseTitle)
+        {
+            var issue = _magazineService.GetIssue(idOverrides.Author, releaseTitle);
+            var edition = issue?.Editions.Value.FirstOrDefault(x => x.Monitored) ?? issue?.Editions.Value.FirstOrDefault();
+
+            if (edition != null)
+            {
+                edition.Book = issue;
+                idOverrides.Book = issue;
+                idOverrides.Edition = edition;
+                idOverrides.Exact = true;
+            }
+        }
+
         private List<ImportResult> ProcessFolder(IDirectoryInfo directoryInfo, ImportMode importMode, DownloadClientItem downloadClientItem)
         {
             var cleanedUpName = GetCleanedUpFolderName(directoryInfo.Name);
@@ -211,6 +229,7 @@ namespace NzbDrone.Core.MediaFiles
             {
                 Author = author
             };
+            ApplyMagazineIssue(idOverrides, downloadClientItem?.Title ?? directoryInfo.Name);
             var idInfo = new ImportDecisionMakerInfo
             {
                 DownloadClientItem = downloadClientItem,
@@ -296,6 +315,7 @@ namespace NzbDrone.Core.MediaFiles
             {
                 Author = author
             };
+            ApplyMagazineIssue(idOverrides, downloadClientItem?.Title ?? Path.GetFileNameWithoutExtension(fileInfo.Name));
             var idInfo = new ImportDecisionMakerInfo
             {
                 DownloadClientItem = downloadClientItem

@@ -3,12 +3,16 @@ using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
+using NzbDrone.Core.Books;
+using NzbDrone.Core.Books.Magazines;
 using NzbDrone.Core.IndexerSearch.Definitions;
 
 namespace NzbDrone.Core.Indexers.Newznab
 {
     public class NewznabRequestGenerator : IIndexerRequestGenerator
     {
+        private static readonly int[] MagazineCategories = { 7010 };
+
         protected readonly INewznabCapabilitiesProvider _capabilitiesProvider;
         public int MaxPages { get; set; }
         public int PageSize { get; set; }
@@ -57,6 +61,12 @@ namespace NzbDrone.Core.Indexers.Newznab
         {
             var pageableRequests = new IndexerPageableRequestChain();
 
+            if (searchCriteria.Author.IsMagazine())
+            {
+                // The name of an issue is made up here, so the search is for the magazine and the issue is picked from the results
+                return GetMagazineRequests(searchCriteria.Author);
+            }
+
             if (SupportsBookSearch)
             {
                 AddBookPageableRequests(pageableRequests,
@@ -97,6 +107,11 @@ namespace NzbDrone.Core.Indexers.Newznab
         {
             var pageableRequests = new IndexerPageableRequestChain();
 
+            if (searchCriteria.Author.IsMagazine())
+            {
+                return GetMagazineRequests(searchCriteria.Author);
+            }
+
             if (SupportsBookSearch)
             {
                 AddBookPageableRequests(pageableRequests,
@@ -112,6 +127,24 @@ namespace NzbDrone.Core.Indexers.Newznab
                     Settings.Categories,
                     "search",
                     $"&q={NewsnabifyTitle(searchCriteria.AuthorQuery)}"));
+            }
+
+            return pageableRequests;
+        }
+
+        private IndexerPageableRequestChain GetMagazineRequests(Author magazine)
+        {
+            var pageableRequests = new IndexerPageableRequestChain();
+
+            // Magazines have their own category and no author: a plain search for the name finds the issues.
+            // Release names mostly drop the apostrophe ("Mens Health"), so that spelling is asked for as well.
+            var categories = Settings.Categories.Concat(MagazineCategories).Distinct().ToList();
+            var names = new[] { magazine.Name, string.Join(" ", Magazine.Words(magazine.Name)) }
+                .Distinct(StringComparer.InvariantCultureIgnoreCase);
+
+            foreach (var name in names)
+            {
+                pageableRequests.Add(GetPagedRequests(MaxPages, categories, "search", $"&q={NewsnabifyTitle(name)}"));
             }
 
             return pageableRequests;

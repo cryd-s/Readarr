@@ -232,6 +232,28 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
         }
 
         [Test]
+        public void should_name_an_issue_of_a_magazine_after_the_issue_when_renaming_is_off()
+        {
+            _namingConfig.RenameBooks = false;
+            _author.Metadata.Value.ForeignAuthorId = "mag-mens-health";
+            _edition.Title = "Men's Health UK 2027-01";
+            _trackFile.Path = "/downloads/release/mh.pdf";
+
+            Subject.BuildBookFileName(_author, _edition, _trackFile)
+                   .Should().Be("Men's Health UK 2027-01");
+        }
+
+        [Test]
+        public void should_keep_the_file_name_of_a_book_when_renaming_is_off()
+        {
+            _namingConfig.RenameBooks = false;
+            _trackFile.Path = "/downloads/release/original name.epub";
+
+            Subject.BuildBookFileName(_author, _edition, _trackFile)
+                   .Should().Be("original name");
+        }
+
+        [Test]
         public void should_replace_Book_Disambiguation()
         {
             _namingConfig.StandardBookFormat = "{Book Disambiguation}";
