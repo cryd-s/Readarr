@@ -81,6 +81,12 @@ const bookTokens = [
 
   { token: '{Book Disambiguation}', example: 'Disambiguation' },
 
+  { token: '{Book Language}', example: 'English' },
+
+  { token: '{Book LanguageCode}', example: 'en' },
+
+  { token: '{Book LanguageCode3}', example: 'eng' },
+
   { token: '{Book Series}', example: 'Series Title' },
 
   { token: '{Book SeriesPosition}', example: '1' },

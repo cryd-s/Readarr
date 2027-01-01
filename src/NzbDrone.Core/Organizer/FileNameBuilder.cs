@@ -10,6 +10,7 @@ using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books;
+using NzbDrone.Core.Books.Calibre;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.Parser;
@@ -302,6 +303,11 @@ namespace NzbDrone.Core.Organizer
             {
                 tokenHandlers["{Book Disambiguation}"] = m => edition.Disambiguation;
             }
+
+            // Empty when the metadata source does not name a language for the edition
+            tokenHandlers["{Book Language}"] = m => edition.Language.LanguageName() ?? string.Empty;
+            tokenHandlers["{Book LanguageCode}"] = m => edition.Language.LanguageShortCode() ?? string.Empty;
+            tokenHandlers["{Book LanguageCode3}"] = m => edition.Language.LanguageLongCode() ?? string.Empty;
 
             if (edition.ReleaseDate.HasValue)
             {

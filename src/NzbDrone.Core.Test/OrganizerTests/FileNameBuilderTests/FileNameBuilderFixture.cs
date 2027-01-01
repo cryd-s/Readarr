@@ -192,6 +192,45 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
                    .Should().Be("Hybrid Theory");
         }
 
+        [TestCase("ger", "German", "de", "deu")]
+        [TestCase("de", "German", "de", "deu")]
+        [TestCase("eng", "English", "en", "eng")]
+        [TestCase("en-US", "English", "en", "eng")]
+        [TestCase("French", "French", "fr", "fra")]
+        [TestCase("gre", "Greek, Modern", "el", "ell")]
+        [TestCase("nds", "German, Low", "nds", "nds")]
+        public void should_replace_book_language(string language, string name, string code, string longCode)
+        {
+            _edition.Language = language;
+            _namingConfig.StandardBookFormat = "{Book Language} - {Book LanguageCode} - {Book LanguageCode3}";
+
+            Subject.BuildBookFileName(_author, _edition, _trackFile)
+                   .Should().Be($"{name} - {code} - {longCode}");
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("und")]
+        [TestCase("not a language")]
+        public void should_leave_out_an_unknown_book_language(string language)
+        {
+            _edition.Language = language;
+            _namingConfig.StandardBookFormat = "{Book Title} {[Book Language]} {(Book LanguageCode)} {Book LanguageCode3}";
+
+            Subject.BuildBookFileName(_author, _edition, _trackFile)
+                   .Should().Be("Hybrid Theory");
+        }
+
+        [Test]
+        public void should_keep_the_brackets_around_a_known_book_language()
+        {
+            _edition.Language = "ger";
+            _namingConfig.StandardBookFormat = "{Book Title} {[Book Language]} {(Book LanguageCode)}";
+
+            Subject.BuildBookFileName(_author, _edition, _trackFile)
+                   .Should().Be("Hybrid Theory [German] (de)");
+        }
+
         [Test]
         public void should_replace_Book_Disambiguation()
         {

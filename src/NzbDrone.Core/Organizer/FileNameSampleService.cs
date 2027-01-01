@@ -62,6 +62,7 @@ namespace NzbDrone.Core.Organizer
             _standardEdition = new Edition
             {
                 Title = "The Edition Title",
+                Language = "eng",
                 Book = _standardBook
             };
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -40,6 +41,8 @@ namespace NzbDrone.Core.Books.Calibre
 
         public static HashSet<string> KnownLanguages { get; }
 
+        private static readonly Dictionary<string, string> ThreeToTwo;
+
         static Extensions()
         {
             var assembly = Assembly.GetExecutingAssembly();
@@ -48,6 +51,12 @@ namespace NzbDrone.Core.Books.Calibre
             NameMap = InitializeDictionary(assembly, "name_map.json");
 
             KnownLanguages = ByThree.Keys.ToHashSet();
+
+            ThreeToTwo = new Dictionary<string, string>();
+            foreach (var pair in TwoToThree)
+            {
+                ThreeToTwo.TryAdd(pair.Value, pair.Key);
+            }
         }
 
         private static Dictionary<string, string> InitializeDictionary(Assembly assembly, string resource)
@@ -62,6 +71,43 @@ namespace NzbDrone.Core.Books.Calibre
             }
 
             return JsonSerializer.Deserialize<Dictionary<string, string>>(data);
+        }
+
+        // English name of a language given as code or name: "ger" gives "German". Null when it is unknown or undetermined
+        public static string LanguageName(this string raw)
+        {
+            var code = raw.CanonicalizeLanguage();
+
+            if (code == null || code == "und" || !ByThree.TryGetValue(code, out var name))
+            {
+                return null;
+            }
+
+            // "Greek, Modern (1453-)" reads better without the note
+            var note = name.IndexOf(" (", StringComparison.Ordinal);
+
+            return note > 0 ? name.Substring(0, note) : name;
+        }
+
+        // Two letter code where the language has one, the three letter code otherwise: "ger" gives "de"
+        public static string LanguageShortCode(this string raw)
+        {
+            var code = raw.CanonicalizeLanguage();
+
+            if (code == null || code == "und")
+            {
+                return null;
+            }
+
+            return ThreeToTwo.TryGetValue(code, out var two) ? two : code;
+        }
+
+        // Three letter code: "de" and "ger" both give "deu"
+        public static string LanguageLongCode(this string raw)
+        {
+            var code = raw.CanonicalizeLanguage();
+
+            return code == "und" ? null : code;
         }
 
         // Translated from https://github.com/kovidgoyal/calibre/blob/ba06b7452228cfde9114e4735fb8d5785fba4955/src/calibre/utils/localization.py#L430
