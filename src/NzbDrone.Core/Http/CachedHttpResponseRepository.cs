@@ -19,9 +19,16 @@ namespace NzbDrone.Core.Http
 
         public CachedHttpResponse FindByUrl(string url)
         {
-            var edition = Query(x => x.Url == url).SingleOrDefault();
+            // Two requests for the same address at the same time can both store their answer.
+            // The newest one counts and the others are removed, instead of failing on them for good.
+            var responses = Query(x => x.Url == url).OrderByDescending(x => x.LastRefresh).ToList();
 
-            return edition;
+            if (responses.Count > 1)
+            {
+                DeleteMany(responses.Skip(1).ToList());
+            }
+
+            return responses.FirstOrDefault();
         }
     }
 }
