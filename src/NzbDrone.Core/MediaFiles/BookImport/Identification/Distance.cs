@@ -13,6 +13,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
             { "source", 2.0 },
             { "author", 3.0 },
             { "book", 3.0 },
+            { "wrong_book", 30.0 },
             { "isbn", 10.0 },
             { "isbn_missing", 0.1 },
             { "asin", 10.0 },

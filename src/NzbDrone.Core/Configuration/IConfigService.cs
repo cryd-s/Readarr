@@ -37,6 +37,9 @@ namespace NzbDrone.Core.Configuration
         string ExtraFileExtensions { get; set; }
         bool WatchLibraryForChanges { get; set; }
         RescanAfterRefreshType RescanAfterRefresh { get; set; }
+
+        // Which rules the matched files were last checked against, see BookFileMatchCheckService
+        int BookMatchRulesVersion { get; set; }
         AllowFingerprinting AllowFingerprinting { get; set; }
 
         //Permissions (Media Management)

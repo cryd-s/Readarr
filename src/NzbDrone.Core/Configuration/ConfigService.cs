@@ -242,6 +242,13 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("RescanAfterRefresh", value); }
         }
 
+        public int BookMatchRulesVersion
+        {
+            get { return GetValueInt("BookMatchRulesVersion", 0); }
+
+            set { SetValue("BookMatchRulesVersion", value); }
+        }
+
         public AllowFingerprinting AllowFingerprinting
         {
             get { return GetValueEnum("AllowFingerprinting", AllowFingerprinting.NewFiles); }

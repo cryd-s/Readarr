@@ -141,17 +141,21 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
             var bookTag = localEdition.LocalBooks.MostCommon(x => x.FileTrackInfo.BookTitle) ?? "";
             if (bookTag.IsNotNullOrWhiteSpace())
             {
-                var possibleBooks = _bookService.GetCandidates(author.AuthorMetadataId, bookTag);
-                foreach (var book in possibleBooks)
+                // The title in the file often carries more than the title: "Krieg der Klone 02 - Geisterbrigaden"
+                foreach (var title in MatchText.TitleVariants(bookTag))
                 {
-                    candidateReleases.AddRange(GetDbCandidatesByBook(book, includeExisting));
-                }
+                    var possibleBooks = _bookService.GetCandidates(author.AuthorMetadataId, title);
+                    foreach (var book in possibleBooks)
+                    {
+                        candidateReleases.AddRange(GetDbCandidatesByBook(book, includeExisting));
+                    }
 
-                var possibleEditions = _editionService.GetCandidates(author.AuthorMetadataId, bookTag);
-                candidateReleases.AddRange(GetDbCandidatesByEdition(possibleEditions, includeExisting));
+                    var possibleEditions = _editionService.GetCandidates(author.AuthorMetadataId, title);
+                    candidateReleases.AddRange(GetDbCandidatesByEdition(possibleEditions, includeExisting));
+                }
             }
 
-            return candidateReleases;
+            return candidateReleases.DistinctBy(x => x.Edition.Id).ToList();
         }
 
         private List<CandidateEdition> GetDbCandidates(LocalEdition localEdition, bool includeExisting)
@@ -175,14 +179,22 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
             {
                 var variants = DistanceCalculator.GetAuthorVariants(authorTags.Where(x => x.IsNotNullOrWhiteSpace()).ToList());
 
+                var seenAuthors = new HashSet<int>();
+
                 foreach (var authorTag in variants)
                 {
                     if (authorTag.IsNotNullOrWhiteSpace())
                     {
-                        var possibleAuthors = _authorService.GetCandidates(authorTag);
+                        // Authors with a similar name, and authors the name can stand for: "Joanne K. Rowling" for "J. K. Rowling"
+                        var possibleAuthors = _authorService.GetCandidates(authorTag)
+                            .Concat(_authorService.GetAllAuthors().Where(x => MatchText.IsSameAuthor(authorTag, x.Name)));
+
                         foreach (var author in possibleAuthors)
                         {
-                            candidateReleases.AddRange(GetDbCandidatesByAuthor(localEdition, author, includeExisting));
+                            if (seenAuthors.Add(author.Id))
+                            {
+                                candidateReleases.AddRange(GetDbCandidatesByAuthor(localEdition, author, includeExisting));
+                            }
                         }
                     }
                 }

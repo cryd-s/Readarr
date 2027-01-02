@@ -39,6 +39,9 @@ namespace NzbDrone.Core.MediaFiles
         // Files handled and stored together during a scan; see Scan
         public const int ScanBatchSize = 200;
 
+        // Raised when the rules for matching files with books change in a way that can make earlier matches wrong
+        public const int BookMatchRulesVersion = 1;
+
         public static readonly Regex ExcludedSubFoldersRegex = new Regex(@"(?:\\|\/|^)(?:extras|@eadir|extrafanart|plex versions|\.[^\\/]+)(?:\\|\/)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         public static readonly Regex ExcludedFilesRegex = new Regex(@"^\._|^Thumbs\.db$|^\.DS_store$|\.partial~$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -50,6 +53,7 @@ namespace NzbDrone.Core.MediaFiles
         private readonly IImportApprovedBooks _importApprovedTracks;
         private readonly IAuthorService _authorService;
         private readonly IMediaFileTableCleanupService _mediaFileTableCleanupService;
+        private readonly ICheckBookFileMatches _bookFileMatchCheck;
         private readonly IRootFolderService _rootFolderService;
         private readonly IEventAggregator _eventAggregator;
         private readonly Logger _logger;
@@ -63,6 +67,7 @@ namespace NzbDrone.Core.MediaFiles
                                IAuthorService authorService,
                                IRootFolderService rootFolderService,
                                IMediaFileTableCleanupService mediaFileTableCleanupService,
+                               ICheckBookFileMatches bookFileMatchCheck,
                                IEventAggregator eventAggregator,
                                Logger logger)
         {
@@ -75,6 +80,7 @@ namespace NzbDrone.Core.MediaFiles
             _importApprovedTracks = importApprovedTracks;
             _authorService = authorService;
             _mediaFileTableCleanupService = mediaFileTableCleanupService;
+            _bookFileMatchCheck = bookFileMatchCheck;
             _rootFolderService = rootFolderService;
             _eventAggregator = eventAggregator;
             _logger = logger;
@@ -90,6 +96,13 @@ namespace NzbDrone.Core.MediaFiles
             if (authorIds == null)
             {
                 authorIds = new List<int>();
+            }
+
+            if (!authorIds.Any() && _configService.BookMatchRulesVersion < BookMatchRulesVersion)
+            {
+                // Once after the rules for matching changed: files on the wrong book are freed and identified again below
+                _bookFileMatchCheck.UnmatchWrongBooks(folders);
+                _configService.BookMatchRulesVersion = BookMatchRulesVersion;
             }
 
             var mediaFileList = new List<IFileInfo>();

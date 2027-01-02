@@ -39,7 +39,18 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
 
             var authors = GetAuthorVariants(fileAuthors);
 
-            dist.AddString("author", authors, edition.Book.Value.AuthorMetadata.Value.Name);
+            var authorName = edition.Book.Value.AuthorMetadata.Value.Name;
+
+            if (authors.Any(x => MatchText.IsSameAuthor(x, authorName)))
+            {
+                // "Joanne K. Rowling" is "J. K. Rowling"
+                dist.Add("author", 0.0);
+            }
+            else
+            {
+                dist.AddString("author", authors, authorName);
+            }
+
             Logger.Trace("author: '{0}' vs '{1}'; {2}", authors.ConcatToString("' or '"), edition.Book.Value.AuthorMetadata.Value.Name, dist.NormalizedDistance());
 
             var title = localTracks.MostCommon(x => x.FileTrackInfo.BookTitle) ?? "";
@@ -71,7 +82,12 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
 
             var fileTitles = new[] { title, CleanTitleCruft.Replace(title) }.Distinct().ToList();
 
-            dist.AddString("book", fileTitles, titleOptions);
+            // The plain comparison, or the one that knows how titles are written in files, whichever is closer
+            var plainDistance = new Distance();
+            plainDistance.AddString("book", fileTitles, titleOptions);
+
+            var titleDistance = Math.Min(plainDistance.Penalties["book"][0], fileTitles.Min(x => MatchText.TitleDistance(x, titleOptions)));
+            dist.Add("book", titleDistance);
             Logger.Trace("book: '{0}' vs '{1}'; {2}", fileTitles.ConcatToString("' or '"), titleOptions.ConcatToString("' or '"), dist.NormalizedDistance());
 
             var isbn = localTracks.MostCommon(x => x.FileTrackInfo.Isbn);
@@ -96,6 +112,17 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
             {
                 dist.AddBool("asin_missing", true);
                 Logger.Trace("asin: '{0}' vs '{1}'; {2}", asin, edition.Asin, dist.NormalizedDistance());
+            }
+
+            // Another title is another book, unless the file carries the very number of this edition.
+            // Without this an author, a language and a year that agree outweigh a title that does not.
+            var sameIsbn = isbn.IsNotNullOrWhiteSpace() && isbn == edition.Isbn13;
+            var sameAsin = asin.IsNotNullOrWhiteSpace() && asin == edition.Asin;
+
+            if (titleDistance > MatchText.WrongBookDistance && !sameIsbn && !sameAsin)
+            {
+                dist.AddBool("wrong_book", true);
+                Logger.Trace("wrong book: title distance {0}", titleDistance);
             }
 
             // Year
