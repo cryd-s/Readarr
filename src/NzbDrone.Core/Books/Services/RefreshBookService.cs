@@ -7,6 +7,7 @@ using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Books.Commands;
 using NzbDrone.Core.Books.Events;
 using NzbDrone.Core.Books.Magazines;
+using NzbDrone.Core.Books.Unlisted;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.History;
 using NzbDrone.Core.MediaCover;
@@ -337,6 +338,12 @@ namespace NzbDrone.Core.Books
 
             foreach (var book in books)
             {
+                if (UnlistedBook.IsUnlistedId(book.ForeignBookId) && _mediaFileService.GetFilesByBook(book.Id).Any())
+                {
+                    // Made from the files of the library: the metadata source does not list it, and that is no reason to remove it
+                    continue;
+                }
+
                 if (forceBookRefresh || _checkIfBookShouldBeRefreshed.ShouldRefresh(book))
                 {
                     updated |= RefreshBookInfo(book, remoteBooks, remoteData, forceUpdateFileTags);
@@ -357,7 +364,7 @@ namespace NzbDrone.Core.Books
 
         public bool RefreshBookInfo(Book book)
         {
-            if (Magazine.IsMagazineId(book.ForeignBookId))
+            if (Magazine.IsMagazineId(book.ForeignBookId) || UnlistedBook.IsUnlistedId(book.ForeignBookId))
             {
                 // An issue of a magazine has no metadata to fetch
                 return false;

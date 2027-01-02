@@ -8,7 +8,7 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Specifications
 {
     public class CloseBookMatchSpecification : IImportDecisionEngineSpecification<LocalEdition>
     {
-        private const double _bookThreshold = 0.20;
+        public const double BookThreshold = 0.20;
         private readonly Logger _logger;
 
         public CloseBookMatchSpecification(Logger logger)
@@ -26,10 +26,10 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Specifications
             {
                 dist = item.Distance.NormalizedDistance();
                 reasons = item.Distance.Reasons;
-                if (dist > _bookThreshold)
+                if (dist > BookThreshold)
                 {
-                    _logger.Debug($"Book match is not close enough: {dist} vs {_bookThreshold} {reasons}. Skipping {item}");
-                    return Decision.Reject($"Book match is not close enough: {1 - dist:P1} vs {1 - _bookThreshold:P0} {reasons}");
+                    _logger.Debug($"Book match is not close enough: {dist} vs {BookThreshold} {reasons}. Skipping {item}");
+                    return Decision.Reject($"Book match is not close enough: {1 - dist:P1} vs {1 - BookThreshold:P0} {reasons}");
                 }
             }
 
@@ -39,14 +39,14 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Specifications
                 // get book distance ignoring whether tracks are missing
                 dist = item.Distance.NormalizedDistanceExcluding(new List<string> { "missing_tracks", "unmatched_tracks" });
                 reasons = item.Distance.Reasons;
-                if (dist > _bookThreshold)
+                if (dist > BookThreshold)
                 {
-                    _logger.Debug($"Book match is not close enough: {dist} vs {_bookThreshold} {reasons}. Skipping {item}");
-                    return Decision.Reject($"Book match is not close enough: {1 - dist:P1} vs {1 - _bookThreshold:P0} {reasons}");
+                    _logger.Debug($"Book match is not close enough: {dist} vs {BookThreshold} {reasons}. Skipping {item}");
+                    return Decision.Reject($"Book match is not close enough: {1 - dist:P1} vs {1 - BookThreshold:P0} {reasons}");
                 }
             }
 
-            _logger.Debug($"Accepting release {item}: dist {dist} vs {_bookThreshold} {reasons}");
+            _logger.Debug($"Accepting release {item}: dist {dist} vs {BookThreshold} {reasons}");
             return Decision.Accept();
         }
     }

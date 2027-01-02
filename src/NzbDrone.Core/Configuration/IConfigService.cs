@@ -36,10 +36,12 @@ namespace NzbDrone.Core.Configuration
         bool ImportExtraFiles { get; set; }
         string ExtraFileExtensions { get; set; }
         bool WatchLibraryForChanges { get; set; }
+        bool AddUnlistedBooks { get; set; }
         RescanAfterRefreshType RescanAfterRefresh { get; set; }
 
         // Which rules the matched files were last checked against, see BookFileMatchCheckService
         int BookMatchRulesVersion { get; set; }
+        string UnmatchedFilesTriedWith { get; set; }
         AllowFingerprinting AllowFingerprinting { get; set; }
 
         //Permissions (Media Management)

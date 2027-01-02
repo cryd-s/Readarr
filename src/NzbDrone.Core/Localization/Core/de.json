@@ -539,6 +539,8 @@
     "Other": "Andere",
     "PastDays": "Vergangene Tage",
     "General": "Allgemein",
+    "AddUnlistedBooks": "Bücher anlegen, die die Metadatenquelle nicht kennt",
+    "AddUnlistedBooksHelpText": "Dateien in der Bibliothek, die zu keinem Buch der Metadatenquelle passen, werden als eigenes Buch angelegt – mit Autor und Titel aus der Datei. Gilt für Bibliotheks-Scans, nicht für Downloads. Autoren, die noch nicht in der Bibliothek sind, werden ohne Metadaten angelegt",
     "WatchLibraryForChangesHelpText": "Automatisch neu scannen, wenn sich Dateien im Stammverzeichnis ändern",
     "CalibreContentServerText": "Mit einem Calibre Content Server (nicht Calibre Web) kann Readarr Bücher zu Ihrer Calibre Bibliothek hinzufügen und Konvertierungen zwischen Formaten auslösen",
     "CalibreSettings": "Calibre Einstellungen",

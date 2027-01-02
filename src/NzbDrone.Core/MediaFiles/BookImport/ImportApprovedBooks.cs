@@ -11,6 +11,7 @@ using NzbDrone.Core.Books;
 using NzbDrone.Core.Books.Calibre;
 using NzbDrone.Core.Books.Commands;
 using NzbDrone.Core.Books.Events;
+using NzbDrone.Core.Books.Unlisted;
 using NzbDrone.Core.DecisionEngine;
 using NzbDrone.Core.Download;
 using NzbDrone.Core.Extras;
@@ -386,8 +387,9 @@ namespace NzbDrone.Core.MediaFiles.BookImport
             // Authors we added need their metadata; a new book only when its author is not refreshed anyway
             var addedAuthorMetadataIds = addedAuthors.Select(x => x.AuthorMetadataId).ToHashSet();
 
-            additions.AuthorIds.AddRange(addedAuthors.Select(x => x.Id));
-            additions.BookIds.AddRange(addedBooks.Where(x => !addedAuthorMetadataIds.Contains(x.AuthorMetadataId)).Select(x => x.Id));
+            // Authors and books made from the files have nothing to fetch, so they need no refresh
+            additions.AuthorIds.AddRange(addedAuthors.Where(x => !x.IsUnlisted()).Select(x => x.Id));
+            additions.BookIds.AddRange(addedBooks.Where(x => !addedAuthorMetadataIds.Contains(x.AuthorMetadataId) && !UnlistedBook.IsUnlistedId(x.ForeignBookId)).Select(x => x.Id));
 
             return importResults;
         }
@@ -424,6 +426,16 @@ namespace NzbDrone.Core.MediaFiles.BookImport
                     {
                         // calibre has author / book / files
                         author.Path = path.GetParentPath().GetParentPath();
+                    }
+                    else if (author.IsUnlisted())
+                    {
+                        // An author made from the files keeps the folder the files are in, where that folder has a name of its own
+                        var folder = rootFolder.Path.GetRelativePath(path).Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
+
+                        if (folder.Length > 1 && !_authorService.AuthorPathExists(Path.Combine(rootFolder.Path, folder[0])))
+                        {
+                            author.Path = Path.Combine(rootFolder.Path, folder[0]);
+                        }
                     }
 
                     try

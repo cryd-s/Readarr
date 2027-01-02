@@ -88,6 +88,9 @@ namespace NzbDrone.Core.MediaFiles
 
         public void Scan(List<string> folders = null, FilterFilesType filter = FilterFilesType.Known, bool addNewAuthors = false, List<int> authorIds = null)
         {
+            // The scheduled scan of the whole library
+            var wholeLibrary = folders == null && (authorIds == null || !authorIds.Any());
+
             if (folders == null)
             {
                 folders = _rootFolderService.All().Select(x => x.Path).ToList();
@@ -98,11 +101,23 @@ namespace NzbDrone.Core.MediaFiles
                 authorIds = new List<int>();
             }
 
-            if (!authorIds.Any() && _configService.BookMatchRulesVersion < BookMatchRulesVersion)
+            if (wholeLibrary && _configService.BookMatchRulesVersion < BookMatchRulesVersion)
             {
                 // Once after the rules for matching changed: files on the wrong book are freed and identified again below
                 _bookFileMatchCheck.UnmatchWrongBooks(folders);
                 _configService.BookMatchRulesVersion = BookMatchRulesVersion;
+            }
+
+            // The scheduled scan leaves files alone that it could not match before. After the rules changed, or the
+            // user asked for books to be made from the files, they get one more try. The note of that is only written
+            // once the scan is through, so that an interrupted scan takes them up again.
+            var rules = $"{BookMatchRulesVersion}:{(_configService.AddUnlistedBooks ? 1 : 0)}";
+            var retryUnmatched = wholeLibrary && _configService.UnmatchedFilesTriedWith != rules;
+
+            if (retryUnmatched && filter == FilterFilesType.Known)
+            {
+                _logger.Info("Files that could not be matched before are identified again");
+                filter = FilterFilesType.Matched;
             }
 
             var mediaFileList = new List<IFileInfo>();
@@ -197,6 +212,11 @@ namespace NzbDrone.Core.MediaFiles
                 // Once for the whole scan: refreshing new authors is followed by a rescan of everything
                 // unmatched, which must not happen after every part.
                 _importApprovedTracks.RefreshAdded(additions);
+            }
+
+            if (retryUnmatched)
+            {
+                _configService.UnmatchedFilesTriedWith = rules;
             }
 
             var authors = _authorService.GetAuthors(authorIds);

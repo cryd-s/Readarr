@@ -297,6 +297,22 @@ class MediaManagement extends Component {
                   </FormGroup>
 
                   <FormGroup
+                    size={sizes.MEDIUM}
+                  >
+                    <FormLabel>
+                      {translate('AddUnlistedBooks')}
+                    </FormLabel>
+
+                    <FormInputGroup
+                      type={inputTypes.CHECK}
+                      name="addUnlistedBooks"
+                      helpText={translate('AddUnlistedBooksHelpText')}
+                      onChange={onInputChange}
+                      {...settings.addUnlistedBooks}
+                    />
+                  </FormGroup>
+
+                  <FormGroup
                     advancedSettings={advancedSettings}
                     isAdvanced={true}
                   >

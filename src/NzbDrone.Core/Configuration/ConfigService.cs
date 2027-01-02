@@ -228,6 +228,13 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("ExtraFileExtensions", value); }
         }
 
+        public bool AddUnlistedBooks
+        {
+            get { return GetValueBoolean("AddUnlistedBooks", false); }
+
+            set { SetValue("AddUnlistedBooks", value); }
+        }
+
         public bool WatchLibraryForChanges
         {
             get { return GetValueBoolean("WatchLibraryForChanges", true); }
@@ -247,6 +254,13 @@ namespace NzbDrone.Core.Configuration
             get { return GetValueInt("BookMatchRulesVersion", 0); }
 
             set { SetValue("BookMatchRulesVersion", value); }
+        }
+
+        public string UnmatchedFilesTriedWith
+        {
+            get { return GetValue("UnmatchedFilesTriedWith", string.Empty); }
+
+            set { SetValue("UnmatchedFilesTriedWith", value); }
         }
 
         public AllowFingerprinting AllowFingerprinting

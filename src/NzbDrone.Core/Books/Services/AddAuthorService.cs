@@ -8,6 +8,7 @@ using NLog;
 using NzbDrone.Common.EnsureThat;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Books.Magazines;
+using NzbDrone.Core.Books.Unlisted;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Organizer;
@@ -107,6 +108,16 @@ namespace NzbDrone.Core.Books
                 author.Books = new List<Book>();
                 author.QualityProfileId = GetMagazineProfileId(author.QualityProfileId);
                 author.QualityProfile = _qualityProfileService.Get(author.QualityProfileId);
+
+                return author;
+            }
+
+            if (UnlistedBook.IsUnlistedId(newAuthor.Metadata.Value.ForeignAuthorId))
+            {
+                // Made from the files of the library, there is nothing to fetch
+                author = UnlistedBook.NewAuthor(newAuthor.Metadata.Value.Name);
+                author.ApplyChanges(newAuthor);
+                author.Books = new List<Book>();
 
                 return author;
             }

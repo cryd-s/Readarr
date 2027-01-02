@@ -9,6 +9,7 @@ using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.MediaFiles.BookImport.Aggregation;
+using NzbDrone.Core.MediaFiles.BookImport.Specifications;
 using NzbDrone.Core.Parser.Model;
 
 namespace NzbDrone.Core.MediaFiles.BookImport.Identification
@@ -26,14 +27,17 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
         private readonly IMetadataTagService _metadataTagService;
         private readonly IAugmentingService _augmentingService;
         private readonly ICandidateService _candidateService;
+        private readonly IMakeUnlistedBooks _unlistedBooks;
         private readonly Logger _logger;
 
         public IdentificationService(ITrackGroupingService trackGroupingService,
                                      IMetadataTagService metadataTagService,
                                      IAugmentingService augmentingService,
                                      ICandidateService candidateService,
+                                     IMakeUnlistedBooks unlistedBooks,
                                      Logger logger)
         {
+            _unlistedBooks = unlistedBooks;
             _trackGroupingService = trackGroupingService;
             _metadataTagService = metadataTagService;
             _augmentingService = augmentingService;
@@ -177,6 +181,11 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
             if (!seenCandidate)
             {
                 // can't find any candidates even after using remote search
+                if (UseTagsOfTheFiles(localBookRelease, idOverrides, config))
+                {
+                    return;
+                }
+
                 // populate the overrides and return
                 foreach (var localTrack in localBookRelease.LocalBooks)
                 {
@@ -205,9 +214,73 @@ namespace NzbDrone.Core.MediaFiles.BookImport.Identification
 
             _logger.Debug($"Best release found in {watch.ElapsedMilliseconds}ms");
 
+            if (IsTooFarOff(localBookRelease) && UseTagsOfTheFiles(localBookRelease, idOverrides, config))
+            {
+                return;
+            }
+
             localBookRelease.PopulateMatch(config.KeepAllEditions);
 
             _logger.Debug($"IdentifyRelease done in {watch.ElapsedMilliseconds}ms");
+        }
+
+        private static bool IsTooFarOff(LocalEdition localBookRelease)
+        {
+            return localBookRelease.Edition == null ||
+                   localBookRelease.Distance.NormalizedDistanceExcluding(new List<string> { "missing_tracks", "unmatched_tracks" }) > CloseBookMatchSpecification.BookThreshold;
+        }
+
+        private static bool HasAuthorAndTitleOfTheFiles(LocalEdition localBookRelease)
+        {
+            if (localBookRelease.Edition == null || localBookRelease.Edition.Book.Value.Id == 0)
+            {
+                return false;
+            }
+
+            var penalties = localBookRelease.Distance.Penalties;
+
+            return penalties.TryGetValue("author", out var author) && author.Max() <= 0.1 &&
+                   penalties.TryGetValue("book", out var book) && book.Max() <= MatchText.WrongBookDistance &&
+                   (!penalties.TryGetValue("wrong_book", out var wrongBook) || wrongBook.Max() == 0.0);
+        }
+
+        // Files of the library that fit no book of the metadata source become a book of their own, where the user asked for that
+        private bool UseTagsOfTheFiles(LocalEdition localBookRelease, IdentificationOverrides idOverrides, ImportDecisionMakerConfig config)
+        {
+            if (config.NewDownload || idOverrides?.Author != null || idOverrides?.Book != null || idOverrides?.Edition != null)
+            {
+                return false;
+            }
+
+            if (!_unlistedBooks.IsOn)
+            {
+                return false;
+            }
+
+            if (HasAuthorAndTitleOfTheFiles(localBookRelease))
+            {
+                // The closest book of the library is the one the files name. What else differs, a year or a language, is another edition of it.
+                _logger.Debug("Taking {0} for its author and title: {1}", localBookRelease.Edition, localBookRelease.Distance.Reasons);
+
+                localBookRelease.Distance = new Distance();
+                localBookRelease.PopulateMatch(config.KeepAllEditions);
+
+                return true;
+            }
+
+            var edition = _unlistedBooks.FromTags(localBookRelease, config.AddNewAuthors);
+
+            if (edition == null)
+            {
+                return false;
+            }
+
+            localBookRelease.Edition = edition;
+            localBookRelease.Distance = new Distance();
+            localBookRelease.ExistingTracks = new List<LocalBook>();
+            localBookRelease.PopulateMatch(config.KeepAllEditions);
+
+            return true;
         }
 
         private void GetBestRelease(LocalEdition localBookRelease, IEnumerable<CandidateEdition> candidateReleases, List<LocalBook> extraTracksOnDisk, out bool seenCandidate)

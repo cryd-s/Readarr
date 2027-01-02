@@ -8,6 +8,7 @@ using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Books.Commands;
 using NzbDrone.Core.Books.Events;
 using NzbDrone.Core.Books.Magazines;
+using NzbDrone.Core.Books.Unlisted;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.History;
@@ -346,7 +347,7 @@ namespace NzbDrone.Core.Books
 
             foreach (var author in authors)
             {
-                if (author.IsMagazine())
+                if (author.IsMagazine() || author.IsUnlisted())
                 {
                     // Magazines have no metadata to fetch, their issues come from the indexers
                     continue;
@@ -395,7 +396,7 @@ namespace NzbDrone.Core.Books
 
                 foreach (var author in authors)
                 {
-                    if (author.IsMagazine())
+                    if (author.IsMagazine() || author.IsUnlisted())
                     {
                         continue;
                     }

@@ -9,6 +9,7 @@ What this fork changes:
 - **Import lists follow the metadata source.** Items from Goodreads lists are looked up in the configured source instead of being added with Goodreads ids. There is also an import list for the reading statuses and lists of a Hardcover account.
 - **Language aware.** Searches prefer editions in the language of the library, and releases marked with another language than the wanted edition are rejected (Settings > Indexers > Options).
 - **A handful of fixes** that were waiting upstream: multi-format releases, `{{` and `}}` in naming formats, `.opus` audio files, large author images in the add dialog, filenames limited to 255 characters.
+- **Books the metadata source does not list.** With "Add Books the Metadata Source Does Not List" switched on under Settings → Media Management, a library scan adds files that match no book as a book of their own, with the author and the title the file names. Off by default. These entries have no metadata to refresh; downloads are not affected.
 - **Magazines.** Search for the name under Add New and pick the entry marked "Magazine". New issues are then looked for on the indexers every six hours and downloaded as they appear, each as its own entry ("Men's Health UK 2027-01"). Issues from the year before the magazine was added are listed without being downloaded; they can be fetched with the search of the single issue.
 - **Calibre-Web Automated** as a connection.
 - **No error reports are sent** to the Servarr team's servers.

@@ -1129,6 +1129,8 @@
   "UsernameHelpText": "Calibre content server username",
   "Version": "Version",
   "Wanted": "Wanted",
+  "AddUnlistedBooks": "Add Books the Metadata Source Does Not List",
+  "AddUnlistedBooksHelpText": "Files in the library that match no book of the metadata source are added as a book of their own, with the author and title from the file. Applies to library scans, not to downloads. Authors that are not in the library yet are added without metadata",
   "WatchLibraryForChangesHelpText": "Rescan automatically when files change in a root folder",
   "WatchRootFoldersForFileChanges": "Watch Root Folders for file changes",
   "WeekColumnHeader": "Week Column Header",
